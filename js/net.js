@@ -29,7 +29,11 @@
     const ice = Array.isArray(cfg.iceServers) && cfg.iceServers.length ? cfg.iceServers : [{ urls: 'stun:stun.l.google.com:19302' }];
     return { debug: 1, config: { iceServers: ice } };
   }
-  const STUCK_TEXT = 'Өрөөний эзэнтэй холбогдож чадахгүй байна. Дахин оролдож байна…\n\n' +
+  const WAIT_HOST_TEXT = 'Өрөөний эзэн одоогоор холбогдоогүй байна. Хүлээж байна…\n\n' +
+    'Эзэн линк илгээхээр өөр апп руу шилжсэн бол тоглоомын хуудас руугаа буцаж ормогц та автоматаар нэгдэнэ. ' +
+    'Код буруу бол «Нүүр хуудас» дарж дахин оруулна уу.';
+  const WAIT_HOST_TRIES = 20; // ~1.5 минут хүлээгээд "өрөө олдсонгүй" гэнэ
+  const STUCK_TEXT ='Өрөөний эзэнтэй холбогдож чадахгүй байна. Дахин оролдож байна…\n\n' +
     'Өрөө нээсэн хүний тоглоомын цонх нээлттэй байх ёстой (утсаар өөр апп руу шилжвэл холболт зогсдог). ' +
     'Өөр өөр сүлжээнд байвал нэг Wi-Fi-д холбогдоод үзээрэй.';
   const NET_ERRORS = ['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'];
@@ -93,6 +97,7 @@
       this.peer = peer;
       peer.on('open', () => {
         if (this.closed) return;
+        this.everOpened = true;
         this.h.onStatus({ type: 'online' });
         this.changed();
       });
@@ -106,7 +111,8 @@
         const type = err && err.type;
         if (type === 'unavailable-id') {
           try { peer.destroy(); } catch (e) { /* */ }
-          const fresh = !this.restored && this.phase === 'lobby' && this.players.length === 1 + this.players.filter(p => p.isBot).length;
+          // Код нэгэнт харагдсан (линк илгээгдсэн байж болох) бол хэзээ ч солихгүй
+          const fresh = !this.everOpened && !this.restored && this.phase === 'lobby' && this.players.length === 1 + this.players.filter(p => p.isBot).length;
           if (fresh && attempt < 5) { this.code = randCode(); this.openPeer(attempt + 1); }
           else if (attempt < 40) setTimeout(() => this.openPeer(attempt + 1), 2500);
           else this.h.onFatal('Өрөөг дахин нээж чадсангүй.');
@@ -199,6 +205,11 @@
 
     heartbeat() {
       const now = Date.now();
+      // Сервертэй холболт тасарсан хэвээр байвал (утас унтсан, сүлжээ солигдсон) дахин холбогдоно
+      const pr = this.peer;
+      if (pr && !this.closed && !pr.destroyed && pr.disconnected) {
+        try { pr.reconnect(); } catch (e) { /* */ }
+      }
       for (const p of this.players) {
         const c = this.conns.get(p.id);
         if (c && p.lastSeen && now - p.lastSeen > TIMEOUT_MS) {
@@ -398,6 +409,8 @@
       this.hostLeft = false;
       this.reconnTimer = null;
       this.fails = 0;
+      this.unavail = 0;
+      this.hostMissing = false;
       if (!peerOk()) { setTimeout(() => this.h.onFatal('Сүлжээний сан (PeerJS) ачаалагдсангүй. Интернэтээ шалгаад дахин оролдоно уу.'), 0); return; }
       this.h.onStatus({ type: 'connecting', text: 'Өрөөнд холбогдож байна…' });
       this.createPeer();
@@ -420,8 +433,13 @@
         if (this.closed || this.peer !== peer) return;
         const type = err && err.type;
         if (type === 'peer-unavailable') {
-          if (!this.everConnected) { this.h.onFatal('Ийм кодтой өрөө олдсонгүй. Кодоо шалгана уу.'); this.leave(true); }
-          else {
+          if (!this.everConnected) {
+            // Эзэн утсаараа өөр апп руу шилжихэд сервер түр "алга" гэж үздэг тул шууд бууж өгөхгүй
+            this.hostMissing = true;
+            if (++this.unavail >= WAIT_HOST_TRIES) { this.h.onFatal('Ийм кодтой өрөө олдсонгүй. Кодоо шалгана уу.'); this.leave(true); return; }
+            this.h.onStatus({ type: 'connecting', text: WAIT_HOST_TEXT });
+            this.scheduleReconnect();
+          } else {
             // Эзний ID сервер дээр алга: эзэн хуудсаа хаасан эсвэл интернэт нь тасарсан
             this.hostLeft = true;
             this.h.onStatus({ type: 'host-left' });
@@ -451,6 +469,8 @@
         clearTimeout(openTimer);
         if (this.conn !== conn) return;
         conn._opened = true;
+        this.hostMissing = false;
+        this.unavail = 0;
         this.lastMsg = Date.now();
         this.send({ t: 'hello', token: this.token, name: this.name });
       });
@@ -470,7 +490,7 @@
       try { conn.close(); } catch (e) { /* */ }
       if (this.closed) return;
       this.fails++;
-      if (this.fails >= 2 && !this.hostLeft) this.h.onStatus({ type: this.everConnected ? 'reconnecting' : 'connecting', text: STUCK_TEXT });
+      if (this.fails >= 2 && !this.hostLeft && !this.hostMissing) this.h.onStatus({ type: this.everConnected ? 'reconnecting' : 'connecting', text: STUCK_TEXT });
       this.scheduleReconnect();
     }
 

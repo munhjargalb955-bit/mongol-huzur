@@ -254,7 +254,7 @@
     $('#startBtn').textContent = enough ? 'Эхлүүлэх (' + v.players.length + ' тоглогч)' : 'Эхлүүлэх';
     if (v.isHost) {
       $('#lobbyHint').textContent = enough ? (v.local ? '' : 'Дахиад найзаа урьж болно (5 хүртэл).') :
-        (v.local ? 'Бот нэмнэ үү.' : 'Найзууддаа кодоо эсвэл линкээ илгээгээрэй. Эсвэл бот нэмж болно.');
+        (v.local ? 'Бот нэмнэ үү.' : 'Найзууддаа кодоо эсвэл линкээ илгээгээрэй. Илгээсний дараа энэ хуудас руугаа буцаж ирээрэй: та энд байхад л найзууд нэгдэж чадна. Эсвэл бот нэмж болно.');
     } else {
       $('#lobbyHint').textContent = v.phase === 'over' ? 'Өмнөх тоглолт дууслаа. Эзэн дахин эхлүүлэхэд та нэгдэнэ…' :
         'Эзэн тоглолтыг эхлүүлэхийг хүлээж байна…';
@@ -275,12 +275,17 @@
   function syncSelection(g) {
     const key = ui.view.gameNo + ':' + g.seq;
     if (ui.selKey !== key) {
+      // Хөзрийн 7 солиход ээлж хэвээр тул сонгосон/тавьсан модыг арилгахгүй
+      const onlySwap = (g.events || []).length > 0 && g.events.every(e => e.type === 'swap7') && ui.selKey && ui.selKey.split(':')[0] === String(ui.view.gameNo);
       ui.selKey = key;
-      ui.sel = [];
-      ui.assign = g.table ? new Array(g.table.k).fill(null) : [];
-      ui.target = 0;
+      if (!onlySwap) {
+        ui.sel = [];
+        ui.assign = g.table ? new Array(g.table.k).fill(null) : [];
+        ui.target = 0;
+      }
     }
     ui.sel = ui.sel.filter(c => g.hand.includes(c));
+    ui.assign = ui.assign.map(c => (c && g.hand.includes(c) ? c : null));
   }
 
   function isMyTurn(g) { return g.phase === 'playing' && g.turn === g.you; }
@@ -761,11 +766,14 @@
     // Дуу
     let t = 0;
     for (const e of evs) {
-      if (e.type === 'lead' || e.type === 'beat' || e.type === 'swap7') { S.play('card'); t = 1; }
+      if (e.type === 'lead' || e.type === 'beat') { S.play('card'); t = 1; }
+      else if (e.type === 'swap7') {
+        S.play('card'); t = 1;
+        toast((e.pid === g.you ? 'Та' : playerName(ui.view, e.pid)) + ' хөзрийн 7-г ' + R.cardLabel(e.card) + ' модтой сольлоо', 'ok');
+      }
       else if (e.type === 'pickup') { setTimeout(() => S.play('pickup'), t * 80); }
       else if (e.type === 'clear') { setTimeout(() => S.play('clear'), 380); }
       else if (e.type === 'draw' && e.pid === g.you) { setTimeout(() => S.play('draw'), 300); }
-      else if (e.type === 'swap7') { toast(playerName(ui.view, e.pid) + ' хөзрийн 7-г сольлоо'); }
     }
   }
 

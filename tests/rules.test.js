@@ -326,6 +326,50 @@ test('Голын 7-г сөхсөн модтой солих (анхнаасаа �
   assert.equal(R.canSwap7(s, 'a'), false);
 });
 
+test('Хөзрийн 7 солих: улаан хүн сөхөгдсөн бол ♥7-оор сольж авна', () => {
+  const s = makeState({ hands: { a: ['7H', '9C'], b: ['10H', '7C'] }, deck: ['XR', 'JC', '8D'], trump: 'H', trumpCard: 'XR', swap7: true });
+  assert.ok(R.canSwap7(s, 'a'));
+  assert.ok(act(s, 'a', { type: 'swap7' }).ok);
+  assert.ok(hand(s, 'a').includes('XR'));
+  assert.ok(!hand(s, 'a').includes('7H'));
+  assert.equal(s.deck[0], '7H');
+  assert.equal(s.trump, 'H', 'хөзөр өөрчлөгдөхгүй');
+  assert.equal(R.viewFor(s, 'b').trumpCard, '7H', 'бусдад сөхсөн мод 7 болж харагдана');
+  assert.equal(R.totalCards(s), 7, 'модны тоо хадгалагдана');
+});
+
+test('Хөзрийн 7 солих: газарт ганц сөхсөн мод үлдсэн ч сольж болно, 7 нь сүүлд сугалагдана', () => {
+  const s = makeState({ hands: { a: ['7S', '9C', 'JD'], b: ['10H', '7C', 'QD'] }, deck: ['AS'], trump: 'S', trumpCard: 'AS', swap7: true });
+  assert.ok(act(s, 'a', { type: 'swap7' }).ok);
+  assert.deepEqual(s.deck, ['7S']);
+  assert.ok(act(s, 'a', { type: 'lead', cards: ['9C'] }).ok);
+  assert.ok(hand(s, 'a').includes('7S'), 'нөхөхдөө 7-г авна');
+  assert.equal(s.deck.length, 0);
+  assert.equal(R.canSwap7(s, 'b'), false, 'газар хоосон бол солихгүй');
+});
+
+test('Хөзрийн 7 солих: дарах ээлж дээр сольж, авсан модоороо дарж болно', () => {
+  const s = makeState({ hands: { a: ['KS', '9C'], b: ['7S', '8C', '9D'] }, deck: ['AS', 'JC', '10D', '8H', '9H', 'JH', 'QH'], trump: 'S', trumpCard: 'AS', swap7: true });
+  assert.ok(act(s, 'a', { type: 'lead', cards: ['KS'] }).ok);
+  assert.equal(s.turn, 'b');
+  assert.ok(R.canSwap7(s, 'b'));
+  assert.ok(act(s, 'b', { type: 'swap7' }).ok);
+  assert.ok(s.table, 'ширээн дээрх мод хэвээр');
+  assert.equal(s.turn, 'b', 'ээлж хэвээр');
+  assert.ok(act(s, 'b', { type: 'beat', cards: ['AS'] }).ok, 'сольж авсан A♠-ээр K♠-ийг дарна');
+});
+
+test('Хөзрийн 7 солих: сөхсөн модыг сугалсны дараа, эсвэл 7 гартаа байхгүй бол болохгүй', () => {
+  const s = makeState({ hands: { a: ['7D', '9C'], b: ['10H', '7C'] }, deck: ['QD', 'JC'], trump: 'D', trumpCard: 'QD', swap7: true });
+  assert.equal(R.canSwap7(s, 'b'), false);
+  s.turn = 'b';
+  assert.equal(R.canSwap7(s, 'b'), false, '7♦ гартаа алга');
+  assert.equal(act(s, 'b', { type: 'swap7' }).ok, false);
+  s.turn = 'a';
+  s.deck = ['JC'];
+  assert.equal(R.canSwap7(s, 'a'), false, 'сөхсөн мод газарт алга');
+});
+
 // ---------- Нууцлал ----------
 
 test('Харагдац: зөвхөн өөрийн мод, бусдын модны тоо', () => {
