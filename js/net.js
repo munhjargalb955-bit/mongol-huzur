@@ -1,0 +1,516 @@
+/*
+ * Монгол хөзөр — сүлжээ. PeerJS (WebRTC) + үнэгүй cloud signaling.
+ * Өрөө үүсгэсэн хүн (эзэн, host) бүх дүрмийг шалгаж, тоглогч бүрт зөвхөн
+ * түүний харагдацыг (өөрийн мод + бусдын модны тоо) илгээнэ.
+ */
+(function () {
+  'use strict';
+  const R = window.HuzurRules;
+  const Bot = window.HuzurBot;
+  const PREFIX = 'mongol-huzur-v1-';
+  const PING_MS = 3000;
+  const TIMEOUT_MS = 13000;
+  const HOST_KEY = 'huzur.host';
+  const BOT_NAMES = ['Болд', 'Сараа', 'Тэмүүжин', 'Наран', 'Дулмаа', 'Ганзориг', 'Оюун', 'Бат-Эрдэнэ'];
+
+  function randCode() { return String(10000 + Math.floor(Math.random() * 90000)); }
+  function randToken() {
+    const a = new Uint8Array(12);
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+  }
+  function cleanName(n) {
+    return String(n || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
+  }
+  function peerOk() { return typeof window.Peer === 'function'; }
+  const NET_ERRORS = ['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'];
+
+  // =====================================================================
+  //  HOST
+  // =====================================================================
+  class Host {
+    /**
+     * opts: { name, token, local?: bool, restore?: object }
+     * h: { onView(view), onStatus({type, text}), onError(msg), onFatal(msg) }
+     */
+    constructor(opts, h) {
+      this.h = h;
+      this.conns = new Map();
+      this.botTimer = null;
+      this.closed = false;
+      if (opts.restore) {
+        Object.assign(this, opts.restore);
+        this.restored = true;
+        for (const p of this.players) if (!p.isHost && !p.isBot) p.online = false;
+      } else {
+        this.local = !!opts.local;
+        this.code = this.local ? null : randCode();
+        this.players = [{ id: 'p1', token: opts.token, name: cleanName(opts.name) || 'Эзэн', isBot: false, isHost: true, online: true }];
+        this.nextId = 2;
+        this.options = { handSize: 7, swap7: false };
+        this.phase = 'lobby';
+        this.game = null;
+        this.restored = false;
+        this.gameNo = 0;
+        if (this.local) { this.addBot(true); this.addBot(true); }
+      }
+      this.myId = this.players.find(p => p.isHost).id;
+      if (this.local) {
+        setTimeout(() => { this.h.onStatus({ type: 'online' }); this.changed(); }, 0);
+      } else {
+        if (!peerOk()) { setTimeout(() => this.h.onFatal('Сүлжээний сан (PeerJS) ачаалагдсангүй. Интернэтээ шалгаад дахин оролдоно уу.'), 0); return; }
+        this.openPeer(0);
+        this.hb = setInterval(() => this.heartbeat(), PING_MS);
+      }
+      this.onHide = () => this.notifyLeaving();
+      window.addEventListener('pagehide', this.onHide);
+    }
+
+    get isHost() { return true; }
+
+    // ---------- PeerJS ----------
+    openPeer(attempt) {
+      if (this.closed) return;
+      this.h.onStatus({ type: 'connecting', text: attempt ? 'Өрөөг сэргээж байна…' : 'Өрөө нээж байна…' });
+      const peer = new window.Peer(PREFIX + this.code, { debug: 1 });
+      this.peer = peer;
+      peer.on('open', () => {
+        if (this.closed) return;
+        this.h.onStatus({ type: 'online' });
+        this.changed();
+      });
+      peer.on('connection', conn => this.onConn(conn));
+      peer.on('disconnected', () => {
+        if (this.closed || peer.destroyed) return;
+        setTimeout(() => { if (!this.closed && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch (e) { /* */ } }, 1500);
+      });
+      peer.on('error', err => {
+        if (this.closed) return;
+        const type = err && err.type;
+        if (type === 'unavailable-id') {
+          try { peer.destroy(); } catch (e) { /* */ }
+          const fresh = !this.restored && this.phase === 'lobby' && this.players.length === 1 + this.players.filter(p => p.isBot).length;
+          if (fresh && attempt < 5) { this.code = randCode(); this.openPeer(attempt + 1); }
+          else if (attempt < 40) setTimeout(() => this.openPeer(attempt + 1), 2500);
+          else this.h.onFatal('Өрөөг дахин нээж чадсангүй.');
+        } else if (type === 'browser-incompatible') {
+          this.h.onFatal('Энэ хөтөч WebRTC дэмжихгүй байна. Chrome, Safari эсвэл Firefox ашиглана уу.');
+        } else if (NET_ERRORS.includes(type)) {
+          this.h.onStatus({ type: 'server-lost', text: 'Серверийн холболт тасарлаа. Дахин холбогдож байна…' });
+          if (peer.destroyed) setTimeout(() => this.openPeer(attempt + 1), 3000);
+        } else {
+          console.warn('PeerJS:', type, err);
+        }
+      });
+    }
+
+    onConn(conn) {
+      conn.on('data', msg => this.onMsg(conn, msg));
+      conn.on('close', () => this.onClose(conn));
+      conn.on('error', () => this.onClose(conn));
+    }
+
+    send(conn, msg) {
+      try { if (conn && conn.open) conn.send(msg); } catch (e) { /* */ }
+    }
+
+    playerByConn(conn) {
+      for (const p of this.players) if (this.conns.get(p.id) === conn) return p;
+      return null;
+    }
+
+    onMsg(conn, msg) {
+      if (!msg || typeof msg !== 'object' || this.closed) return;
+      if (msg.t === 'hello') return this.onHello(conn, msg);
+      const p = this.playerByConn(conn);
+      if (!p) return;
+      p.lastSeen = Date.now();
+      if (msg.t === 'ping') this.send(conn, { t: 'pong' });
+      else if (msg.t === 'action') this.act(p.id, msg.action);
+      else if (msg.t === 'leave') this.playerLeft(p);
+    }
+
+    onHello(conn, msg) {
+      const token = String(msg.token || '').slice(0, 64);
+      const name = cleanName(msg.name) || 'Тоглогч';
+      let p = token ? this.players.find(q => q.token === token && !q.isHost) : null;
+      if (p) {
+        const old = this.conns.get(p.id);
+        if (old && old !== conn) { old._replaced = true; try { old.close(); } catch (e) { /* */ } }
+        this.conns.set(p.id, conn);
+        p.online = true;
+        p.lastSeen = Date.now();
+        if (p.botReplaced) { p.isBot = false; p.botReplaced = false; }
+        if (this.phase === 'lobby') p.name = this.uniqueName(name, p);
+        if (this.game) this.gameLog(p.name + ' дахин холбогдлоо');
+      } else {
+        // Тоглолт явагдаж байхад шинэ хүн орохгүй; дууссаны дараа дараагийн тоглолтод орж болно
+        if (this.phase === 'playing') return this.reject(conn, 'started');
+        if (this.players.length >= R.MAX_PLAYERS) return this.reject(conn, 'full');
+        p = { id: 'p' + this.nextId++, token, name: this.uniqueName(name), isBot: false, isHost: false, online: true, lastSeen: Date.now() };
+        this.players.push(p);
+        this.conns.set(p.id, conn);
+      }
+      this.send(conn, { t: 'welcome', id: p.id, code: this.code });
+      this.changed();
+    }
+
+    reject(conn, reason) {
+      this.send(conn, { t: 'reject', reason });
+      setTimeout(() => { try { conn.close(); } catch (e) { /* */ } }, 600);
+    }
+
+    uniqueName(name, self) {
+      let n = name, i = 2;
+      while (this.players.some(q => q !== self && q.name === n)) n = name.slice(0, 11) + ' ' + i++;
+      return n;
+    }
+
+    onClose(conn) {
+      if (conn._replaced || this.closed) return;
+      const p = this.playerByConn(conn);
+      if (!p) return;
+      this.conns.delete(p.id);
+      if (this.phase === 'lobby') {
+        this.players = this.players.filter(q => q !== p);
+      } else {
+        p.online = false;
+        if (this.game) this.gameLog(p.name + ' холболт тасарлаа');
+      }
+      this.changed();
+    }
+
+    heartbeat() {
+      const now = Date.now();
+      for (const p of this.players) {
+        const c = this.conns.get(p.id);
+        if (c && p.lastSeen && now - p.lastSeen > TIMEOUT_MS) {
+          try { c.close(); } catch (e) { /* */ }
+          this.onClose(c);
+        }
+      }
+    }
+
+    notifyLeaving() {
+      for (const c of this.conns.values()) this.send(c, { t: 'host_left' });
+    }
+
+    // ---------- Тоглогчийн үйлдэл ----------
+    playerLeft(p) {
+      const c = this.conns.get(p.id);
+      this.conns.delete(p.id);
+      if (c) { c._replaced = true; setTimeout(() => { try { c.close(); } catch (e) { /* */ } }, 300); }
+      if (this.phase === 'lobby') {
+        this.players = this.players.filter(q => q !== p);
+      } else {
+        p.online = false;
+        if (!p.isBot) { p.isBot = true; p.botReplaced = true; }
+        if (this.game) this.gameLog(p.name + ' гарсан тул бот орлоо');
+      }
+      this.changed();
+    }
+
+    gameLog(msg) {
+      if (!this.game) return;
+      this.game.log.push(msg);
+      if (this.game.log.length > 60) this.game.log.shift();
+    }
+
+    /** UI-аас (эзний өөрийнх) эсвэл холболтоор ирсэн тоглоомын үйлдэл. */
+    act(pid, action) {
+      if (this.phase !== 'playing' || !this.game) return;
+      const res = R.applyAction(this.game, pid, action);
+      if (!res.ok) {
+        if (pid === this.myId) this.h.onError(res.error);
+        else this.send(this.conns.get(pid), { t: 'error', msg: res.error });
+        return;
+      }
+      if (this.game.phase === 'over') this.phase = 'over';
+      this.changed();
+    }
+
+    sendAction(action) { this.act(this.myId, action); }
+
+    // ---------- Эзний удирдлага ----------
+    setOption(key, value) {
+      if (this.phase !== 'lobby') return;
+      if (key === 'handSize' && R.HAND_SIZES.includes(value)) this.options.handSize = value;
+      if (key === 'swap7') this.options.swap7 = !!value;
+      this.changed();
+    }
+
+    addBot(silent) {
+      if (this.phase !== 'lobby' || this.players.length >= R.MAX_PLAYERS) return;
+      const used = new Set(this.players.map(p => p.name));
+      const name = BOT_NAMES.find(n => !used.has(n)) || ('Бот ' + this.nextId);
+      this.players.push({ id: 'p' + this.nextId++, token: null, name, isBot: true, isHost: false, online: true });
+      if (!silent) this.changed();
+    }
+
+    removePlayer(id) {
+      if (this.phase !== 'lobby') return;
+      const p = this.players.find(q => q.id === id);
+      if (!p || p.isHost) return;
+      if (!p.isBot) { const c = this.conns.get(id); if (c) this.reject(c, 'kicked'); this.conns.delete(id); }
+      this.players = this.players.filter(q => q !== p);
+      this.changed();
+    }
+
+    replaceWithBot(id) {
+      const p = this.players.find(q => q.id === id);
+      if (!p || p.isHost || p.isBot || p.online) return;
+      p.isBot = true; p.botReplaced = true;
+      this.gameLog(p.name + '-ийн оронд бот тоглоно');
+      this.changed();
+    }
+
+    start() {
+      if (this.players.length < R.MIN_PLAYERS) { this.h.onError('Дор хаяж 2 тоглогч хэрэгтэй'); return; }
+      this.game = R.newGame({ players: this.players.map(p => ({ id: p.id, name: p.name })), handSize: this.options.handSize, swap7: this.options.swap7 });
+      this.phase = 'playing';
+      this.gameNo = (this.gameNo || 0) + 1;
+      this.changed();
+    }
+
+    toLobby() {
+      if (this.phase === 'playing') return;
+      // Гарсан хүмүүсийг хасна; буцаж холбогдсон хүн дахин хүн болно
+      this.players = this.players.filter(p => p.isHost || (p.isBot && !p.botReplaced) || p.online);
+      for (const p of this.players) if (p.botReplaced) { p.isBot = false; p.botReplaced = false; }
+      this.phase = 'lobby';
+      this.game = null;
+      this.changed();
+    }
+
+    restart() {
+      // Тасарсан хүмүүсийг хасаж, бусдаараа дахин эхэлнэ
+      this.players = this.players.filter(p => p.isHost || p.isBot || p.online || p.botReplaced);
+      for (const p of this.players) if (p.botReplaced && p.online) { p.isBot = false; p.botReplaced = false; }
+      if (this.players.length < R.MIN_PLAYERS) { this.phase = 'lobby'; this.game = null; this.changed(); return; }
+      this.start();
+    }
+
+    // ---------- Илгээх ----------
+    roomView(p) {
+      return {
+        room: this.code,
+        local: !!this.local,
+        phase: this.phase,
+        options: Object.assign({}, this.options),
+        players: this.players.map(q => ({
+          id: q.id, name: q.name, isBot: !!q.isBot, isHost: !!q.isHost,
+          online: !!(q.isHost || (q.isBot && !q.botReplaced) || q.online),
+          botReplaced: !!q.botReplaced,
+        })),
+        you: p.id,
+        isHost: !!p.isHost,
+        gameNo: this.gameNo || 0,
+        game: this.game && R.getPlayer(this.game, p.id) ? R.viewFor(this.game, p.id) : null,
+      };
+    }
+
+    changed() {
+      if (this.closed) return;
+      this.persist();
+      for (const p of this.players) {
+        if (p.isHost) this.h.onView(this.roomView(p));
+        else if (!p.isBot || p.botReplaced) {
+          const c = this.conns.get(p.id);
+          if (c) this.send(c, { t: 'state', view: this.roomView(p) });
+        }
+      }
+      this.scheduleBots();
+    }
+
+    scheduleBots() {
+      clearTimeout(this.botTimer);
+      if (this.phase !== 'playing' || !this.game || this.game.phase !== 'playing') return;
+      const p = this.players.find(q => q.id === this.game.turn);
+      if (!p || !p.isBot) return;
+      const seq = this.game.seq;
+      this.botTimer = setTimeout(() => {
+        if (!this.game || this.game.seq !== seq || this.game.turn !== p.id) return;
+        const a = Bot.chooseAction(R.viewFor(this.game, p.id));
+        if (a) this.act(p.id, a);
+      }, 800 + Math.random() * 700);
+    }
+
+    persist() {
+      try {
+        const data = {
+          local: this.local, code: this.code, nextId: this.nextId, options: this.options, phase: this.phase, game: this.game, gameNo: this.gameNo,
+          players: this.players.map(p => ({ id: p.id, token: p.token, name: p.name, isBot: p.isBot, isHost: p.isHost, botReplaced: !!p.botReplaced, online: !!p.online })),
+        };
+        sessionStorage.setItem(HOST_KEY, JSON.stringify(data));
+      } catch (e) { /* */ }
+    }
+
+    leave() {
+      this.notifyLeaving();
+      this.closed = true;
+      clearTimeout(this.botTimer);
+      clearInterval(this.hb);
+      window.removeEventListener('pagehide', this.onHide);
+      try { sessionStorage.removeItem(HOST_KEY); } catch (e) { /* */ }
+      const peer = this.peer;
+      setTimeout(() => { try { if (peer) peer.destroy(); } catch (e) { /* */ } }, 400);
+    }
+
+    static loadSaved() {
+      try {
+        const s = JSON.parse(sessionStorage.getItem(HOST_KEY) || 'null');
+        return s && s.players && s.players.length ? s : null;
+      } catch (e) { return null; }
+    }
+  }
+
+  // =====================================================================
+  //  CLIENT
+  // =====================================================================
+  class Client {
+    /** opts: { code, name, token } */
+    constructor(opts, h) {
+      this.h = h;
+      this.code = opts.code;
+      this.name = cleanName(opts.name) || 'Тоглогч';
+      this.token = opts.token;
+      this.everConnected = !!opts.rejoin;
+      this.closed = false;
+      this.attempt = 0;
+      this.hostLeft = false;
+      this.reconnTimer = null;
+      if (!peerOk()) { setTimeout(() => this.h.onFatal('Сүлжээний сан (PeerJS) ачаалагдсангүй. Интернэтээ шалгаад дахин оролдоно уу.'), 0); return; }
+      this.h.onStatus({ type: 'connecting', text: 'Өрөөнд холбогдож байна…' });
+      this.createPeer();
+      this.pinger = setInterval(() => this.tick(), PING_MS);
+    }
+
+    get isHost() { return false; }
+
+    createPeer() {
+      if (this.closed) return;
+      if (this.peer && !this.peer.destroyed) try { this.peer.destroy(); } catch (e) { /* */ }
+      const peer = new window.Peer({ debug: 1 });
+      this.peer = peer;
+      peer.on('open', () => { if (this.peer === peer) this.connect(); });
+      peer.on('disconnected', () => {
+        if (this.closed || peer.destroyed || this.peer !== peer) return;
+        setTimeout(() => { if (!this.closed && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch (e) { /* */ } }, 1500);
+      });
+      peer.on('error', err => {
+        if (this.closed || this.peer !== peer) return;
+        const type = err && err.type;
+        if (type === 'peer-unavailable') {
+          if (!this.everConnected) { this.h.onFatal('Ийм кодтой өрөө олдсонгүй. Кодоо шалгана уу.'); this.leave(true); }
+          else {
+            // Эзний ID сервер дээр алга: эзэн хуудсаа хаасан эсвэл интернэт нь тасарсан
+            this.hostLeft = true;
+            this.h.onStatus({ type: 'host-left' });
+            this.scheduleReconnect();
+          }
+        } else if (type === 'browser-incompatible') {
+          this.h.onFatal('Энэ хөтөч WebRTC дэмжихгүй байна. Chrome, Safari эсвэл Firefox ашиглана уу.');
+        } else if (NET_ERRORS.includes(type)) {
+          this.h.onStatus({ type: 'reconnecting', text: 'Интернэтийн холболт тасарлаа. Дахин холбогдож байна…' });
+          if (peer.destroyed) this.scheduleReconnect(true);
+        } else {
+          console.warn('PeerJS:', type, err);
+          this.scheduleReconnect();
+        }
+      });
+    }
+
+    connect() {
+      if (this.closed) return;
+      if (this.conn) { this.conn._dead = true; try { this.conn.close(); } catch (e) { /* */ } }
+      const conn = this.peer.connect(PREFIX + this.code, { reliable: true, serialization: 'json' });
+      this.conn = conn;
+      const openTimer = setTimeout(() => {
+        if (this.conn === conn && !conn.open) { conn._dead = true; try { conn.close(); } catch (e) { /* */ } this.scheduleReconnect(); }
+      }, 9000);
+      conn.on('open', () => {
+        clearTimeout(openTimer);
+        if (this.conn !== conn) return;
+        this.lastMsg = Date.now();
+        this.send({ t: 'hello', token: this.token, name: this.name });
+      });
+      conn.on('data', msg => this.onMsg(conn, msg));
+      conn.on('close', () => { if (this.conn === conn && !conn._dead) this.lost(); });
+      conn.on('error', () => { if (this.conn === conn && !conn._dead) this.lost(); });
+    }
+
+    send(msg) {
+      try { if (this.conn && this.conn.open) { this.conn.send(msg); return true; } } catch (e) { /* */ }
+      return false;
+    }
+
+    onMsg(conn, msg) {
+      if (conn !== this.conn || !msg || typeof msg !== 'object') return;
+      this.lastMsg = Date.now();
+      switch (msg.t) {
+        case 'welcome':
+          this.everConnected = true; this.attempt = 0; this.hostLeft = false; this.id = msg.id;
+          this.h.onStatus({ type: 'online' });
+          break;
+        case 'state': this.h.onView(msg.view); break;
+        case 'error': this.h.onError(msg.msg); break;
+        case 'reject':
+          this.h.onFatal(msg.reason === 'full' ? 'Өрөө дүүрсэн байна (5 тоглогч).' :
+            msg.reason === 'kicked' ? 'Эзэн таныг өрөөнөөс хаслаа.' : 'Энэ өрөөнд тоглолт аль хэдийн эхэлсэн байна.');
+          this.leave(true);
+          break;
+        case 'host_left':
+          this.hostLeft = true;
+          this.h.onStatus({ type: 'host-left' });
+          break;
+        default: break;
+      }
+    }
+
+    tick() {
+      if (this.closed) return;
+      if (this.conn && this.conn.open) {
+        this.send({ t: 'ping' });
+        if (this.lastMsg && Date.now() - this.lastMsg > TIMEOUT_MS) {
+          this.conn._dead = true;
+          try { this.conn.close(); } catch (e) { /* */ }
+          this.lost();
+        }
+      }
+    }
+
+    lost() {
+      if (this.closed) return;
+      this.h.onStatus(this.hostLeft ? { type: 'host-left' } : { type: 'reconnecting', text: 'Холболт тасарлаа. Дахин холбогдож байна…' });
+      this.scheduleReconnect();
+    }
+
+    scheduleReconnect(newPeer) {
+      if (this.closed || this.reconnTimer) return;
+      const delay = Math.min(800 * Math.pow(1.4, this.attempt++), 5000);
+      this.reconnTimer = setTimeout(() => {
+        this.reconnTimer = null;
+        if (this.closed) return;
+        const p = this.peer;
+        if (newPeer || !p || p.destroyed) return this.createPeer();
+        if (p.disconnected) { try { p.reconnect(); } catch (e) { this.createPeer(); } return; }
+        this.connect();
+      }, delay);
+    }
+
+    sendAction(action) {
+      if (!this.send({ t: 'action', action })) this.h.onError('Холболт тасарсан байна. Түр хүлээнэ үү.');
+    }
+
+    leave(silent) {
+      if (!silent) this.send({ t: 'leave' });
+      this.closed = true;
+      clearInterval(this.pinger);
+      clearTimeout(this.reconnTimer);
+      const peer = this.peer;
+      setTimeout(() => { try { if (peer) peer.destroy(); } catch (e) { /* */ } }, 400);
+    }
+  }
+
+  window.HuzurNet = { Host, Client, randToken, cleanName, PREFIX };
+})();

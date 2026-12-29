@@ -1,0 +1,10 @@
+{
+  "name": "mongol-huzur",
+  "version": "1.0.0",
+  "description": "Монгол хөзөр — онлайн олон тоглогчтой вэб тоглоом",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "license": "MIT"
+}

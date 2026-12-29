@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0d1f47">
+<meta name="description" content="Монгол хөзөр — найзуудтайгаа онлайнаар тоглох хөзрийн тоглоом">
+<title>Монгол хөзөр</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23132c63'/%3E%3Cg transform='translate(32 32) rotate(45)' fill='none' stroke='%23f0c555' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M-11 -11H11V11H-11Z M-11 -4H11 M-11 4H11 M-4 -11V11 M4 -11V11'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ============ SVG дүрсүүд (өөрийн зурсан) ============ -->
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Алхан хээ -->
+    <pattern id="mnd" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 7.4H8M6.6 7.4V1H1.4V5.6H4.6V3.2" fill="none" stroke="#e8bd52" stroke-width="1"/>
+    </pattern>
+    <pattern id="mnd-red" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 7.4H8M6.6 7.4V1H1.4V5.6H4.6V3.2" fill="none" stroke="#c9a24a" stroke-width=".8"/>
+    </pattern>
+    <!-- Өлзий хээний зураас -->
+    <path id="ulzii-p" d="M-15 -15H15V15H-15Z M-15 -5H15 M-15 5H15 M-5 -15V15 M5 -15V15 M-15 -5C-31 -5 -5 -31 -5 -15 M5 -15C5 -31 31 -5 15 -5 M15 5C31 5 5 31 5 15 M-5 15C-5 31 -31 5 -15 5"/>
+  </defs>
+
+  <symbol id="s-H" viewBox="0 0 100 100"><path fill="currentColor" d="M50 91C46 86 7 60 7 33C7 18 18 8 32 8C41 8 47 13 50 20C53 13 59 8 68 8C82 8 93 18 93 33C93 60 54 86 50 91Z"/></symbol>
+  <symbol id="s-D" viewBox="0 0 100 100"><path fill="currentColor" d="M50 4C60 22 74 38 89 50C74 62 60 78 50 96C40 78 26 62 11 50C26 38 40 22 50 4Z"/></symbol>
+  <symbol id="s-S" viewBox="0 0 100 100"><path fill="currentColor" d="M50 5C58 22 93 40 93 62C93 76 82 84 70 84C62 84 56 80 53 74C54 84 58 90 67 95H33C42 90 46 84 47 74C44 80 38 84 30 84C18 84 7 76 7 62C7 40 42 22 50 5Z"/></symbol>
+  <symbol id="s-C" viewBox="0 0 100 100"><g fill="currentColor"><circle cx="50" cy="29" r="19"/><circle cx="27" cy="59" r="19"/><circle cx="73" cy="59" r="19"/><circle cx="50" cy="55" r="10"/><path d="M46 56C46 77 42 88 32 95H68C58 88 54 77 54 56Z"/></g></symbol>
+
+  <symbol id="ulzii" viewBox="-42 -42 84 84">
+    <g transform="rotate(45)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <use href="#ulzii-p" style="stroke:var(--ul-out,#6b3f08);stroke-width:7.5"/>
+      <use href="#ulzii-p" style="stroke:var(--ul-in,#f0c555);stroke-width:3.8"/>
+    </g>
+  </symbol>
+
+  <symbol id="card-back" viewBox="0 0 70 98">
+    <rect width="70" height="98" rx="6" fill="#132c63"/>
+    <rect x="3" y="3" width="64" height="92" rx="4" fill="url(#mnd)"/>
+    <rect x="8.5" y="8.5" width="53" height="81" rx="3" fill="#a3172f" stroke="#e8bd52" stroke-width="1.2"/>
+    <rect x="12" y="12" width="46" height="74" rx="2" fill="#132c63" stroke="#e8bd52" stroke-width=".7"/>
+    <use href="#ulzii" x="15" y="29" width="40" height="40"/>
+    <circle cx="35" cy="19" r="2.4" fill="#e8bd52"/><circle cx="35" cy="79" r="2.4" fill="#e8bd52"/>
+    <path d="M27 19H31M39 19H43M27 79H31M39 79H43" stroke="#e8bd52" stroke-width="1"/>
+  </symbol>
+
+  <!-- Ноён (K) -->
+  <symbol id="fig-K" viewBox="0 0 60 84">
+    <path d="M13 50Q30 42 47 50L55 84H5Z" style="fill:var(--robe)"/>
+    <path d="M13 51L4 71L10 74L18 58Z M47 51L56 71L50 74L42 58Z" style="fill:var(--robe)"/>
+    <path d="M4 71L10 74M56 71L50 74" style="stroke:var(--trim)" stroke-width="2.4"/>
+    <path d="M30 44Q38 50 42 58L46 84" style="fill:none;stroke:var(--trim)" stroke-width="2.6"/>
+    <rect x="8" y="64" width="44" height="5" rx="1" style="fill:var(--trim)"/>
+    <circle cx="30" cy="36" r="8.5" fill="#f3cfa6"/>
+    <circle cx="27" cy="35" r="1" fill="#2b1a0e"/><circle cx="33" cy="35" r="1" fill="#2b1a0e"/>
+    <path d="M25 39.5Q30 37.5 35 39.5" stroke="#4a2a12" fill="none" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M19 31Q30 12 41 31Z" style="fill:var(--robe)" stroke="#000" stroke-opacity=".25" stroke-width=".5"/>
+    <path d="M16.5 31Q30 25 43.5 31L43.5 34Q30 28 16.5 34Z" style="fill:var(--trim)"/>
+    <path d="M30 19V9" style="stroke:var(--trim)" stroke-width="1.8"/>
+    <circle cx="30" cy="8" r="2.9" fill="#d8202f" stroke="#7a0f18" stroke-width=".6"/>
+  </symbol>
+
+  <!-- Хатан (Q) -->
+  <symbol id="fig-Q" viewBox="0 0 60 84">
+    <path d="M14 53Q30 45 46 53L54 84H6Z" style="fill:var(--robe)"/>
+    <path d="M11 54Q12 45 22 47L21 55Z M49 54Q48 45 38 47L39 55Z" style="fill:var(--robe)" stroke="#000" stroke-opacity=".25" stroke-width=".5"/>
+    <path d="M30 47Q37 53 41 61L45 84" style="fill:none;stroke:var(--trim)" stroke-width="2.4"/>
+    <rect x="9" y="66" width="42" height="4" rx="1" style="fill:var(--trim)"/>
+    <path d="M22 35C11 31 7 22 14 17C15 24 20 27 25 28Z M38 35C49 31 53 22 46 17C45 24 40 27 35 28Z" fill="#1d1a22"/>
+    <path d="M14 19L12 40M46 19L48 40" style="stroke:var(--trim)" stroke-width="1.2"/>
+    <circle cx="12" cy="42" r="2.4" fill="#d8202f"/><circle cx="48" cy="42" r="2.4" fill="#d8202f"/>
+    <circle cx="30" cy="37" r="8" fill="#f3cfa6"/>
+    <circle cx="27.3" cy="36" r=".95" fill="#2b1a0e"/><circle cx="32.7" cy="36" r=".95" fill="#2b1a0e"/>
+    <path d="M28 40.5Q30 41.8 32 40.5" stroke="#c0142f" fill="none" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M21 31L23 21L27 26L30 18L33 26L37 21L39 31Z" style="fill:var(--trim)" stroke="#7a5a12" stroke-width=".5"/>
+    <circle cx="30" cy="26" r="1.7" fill="#d8202f"/>
+  </symbol>
+
+  <!-- Хүү (J) -->
+  <symbol id="fig-J" viewBox="0 0 60 84">
+    <path d="M15 53Q30 46 45 53L52 84H8Z" style="fill:var(--robe)"/>
+    <path d="M15 54L7 72L13 75L19 60Z M45 54L53 72L47 75L41 60Z" style="fill:var(--robe)"/>
+    <path d="M30 48Q36 53 40 61L43 84" style="fill:none;stroke:var(--trim)" stroke-width="2.2"/>
+    <rect x="10" y="66" width="40" height="4" rx="1" style="fill:var(--trim)"/>
+    <circle cx="30" cy="39" r="8" fill="#f3cfa6"/>
+    <circle cx="27.3" cy="38" r=".95" fill="#2b1a0e"/><circle cx="32.7" cy="38" r=".95" fill="#2b1a0e"/>
+    <path d="M27 42Q30 44 33 42" stroke="#4a2a12" fill="none" stroke-width="1.1" stroke-linecap="round"/>
+    <path d="M20.5 35.5Q20 22 30 22Q40 22 39.5 35.5Z" style="fill:var(--robe)" stroke="#000" stroke-opacity=".25" stroke-width=".5"/>
+    <path d="M18 35Q30 30 42 35L42 37.5Q30 33 18 37.5Z" style="fill:var(--trim)"/>
+    <circle cx="30" cy="21" r="2.6" style="fill:var(--trim)"/>
+    <path d="M33 22Q40 16 44 22" style="fill:none;stroke:var(--trim)" stroke-width="1.2"/>
+  </symbol>
+
+  <!-- Жокер -->
+  <symbol id="fig-X" viewBox="0 0 60 84">
+    <path d="M15 26L19 9L25 18L30 5L35 18L41 9L45 26Z" style="fill:var(--jk)" stroke="#000" stroke-opacity=".3" stroke-width=".6"/>
+    <circle cx="19" cy="8" r="2" style="fill:var(--jk2)"/><circle cx="30" cy="4" r="2.2" style="fill:var(--jk2)"/><circle cx="41" cy="8" r="2" style="fill:var(--jk2)"/>
+    <use href="#ulzii" x="6" y="28" width="48" height="48"/>
+  </symbol>
+</svg>
+
+<!-- ============ Нүүр ============ -->
+<section id="home" class="screen active">
+  <div class="home-wrap">
+    <header class="brand">
+      <svg class="brand-knot" viewBox="0 0 70 98"><use href="#card-back"/></svg>
+      <h1>Монгол хөзөр</h1>
+      <p class="tagline">Найзуудтайгаа онлайнаар, утсан дээрээ</p>
+      <div class="hee-line"></div>
+    </header>
+
+    <div class="panel">
+      <label class="field">
+        <span>Таны нэр</span>
+        <input id="nameInput" maxlength="14" autocomplete="nickname" placeholder="Нэрээ бичнэ үү">
+      </label>
+      <button id="createBtn" class="btn primary big">Өрөө үүсгэх</button>
+      <div class="join-row">
+        <input id="codeInput" maxlength="5" inputmode="numeric" pattern="[0-9]*" placeholder="Өрөөний код" aria-label="Өрөөний код">
+        <button id="joinBtn" class="btn gold">Нэгдэх</button>
+      </div>
+      <div class="or"><span>эсвэл</span></div>
+      <button id="botBtn" class="btn ghost">🤖 Боттой тоглох</button>
+      <button class="btn link open-rules">📖 Дүрэм</button>
+    </div>
+    <p class="foot">2–5 тоглогч · 42 мод · 2 жокер</p>
+  </div>
+</section>
+
+<!-- ============ Хүлээлгийн өрөө ============ -->
+<section id="lobby" class="screen">
+  <div class="topbar">
+    <button class="icon-btn leave-btn" aria-label="Гарах">←</button>
+    <div class="topbar-title" id="lobbyTitle">Өрөө</div>
+    <button class="icon-btn sound-btn" aria-label="Дуу">🔊</button>
+    <button class="icon-btn open-rules" aria-label="Дүрэм">?</button>
+  </div>
+  <div class="lobby-wrap">
+    <div class="room-card" id="roomCard">
+      <div class="muted small">Өрөөний код</div>
+      <div class="room-code" id="roomCode">-----</div>
+      <button id="copyLinkBtn" class="btn gold">🔗 Линк хуулах</button>
+      <p class="muted small">Линкийг найздаа илгээвэл шууд нэгдэнэ</p>
+    </div>
+
+    <div class="panel">
+      <h3>Тоглогчид <span id="playerCount" class="pill">1/5</span></h3>
+      <ul id="lobbyPlayers" class="lobby-players"></ul>
+      <button id="addBotBtn" class="btn ghost small host-only">+ Бот нэмэх</button>
+    </div>
+
+    <div class="panel host-only">
+      <h3>Тохиргоо</h3>
+      <div class="setting">
+        <span>Гарт байх модны тоо</span>
+        <div class="seg" id="handSizeSeg">
+          <button data-hs="5">5</button><button data-hs="7">7</button>
+        </div>
+      </div>
+      <label class="setting switch-row">
+        <span>Голын 7-г сөхсөн модтой солих</span>
+        <input type="checkbox" id="swap7Toggle"><i class="switch"></i>
+      </label>
+    </div>
+
+    <button id="startBtn" class="btn primary big host-only">Эхлүүлэх</button>
+    <p id="lobbyHint" class="muted center"></p>
+  </div>
+</section>
+
+<!-- ============ Тоглоом ============ -->
+<section id="game" class="screen">
+  <div class="topbar">
+    <button class="icon-btn" id="menuBtn" aria-label="Цэс">☰</button>
+    <div class="topbar-title" id="gameTitle">Монгол хөзөр</div>
+    <button class="icon-btn" id="logBtn" aria-label="Тэмдэглэл">📜</button>
+    <button class="icon-btn sound-btn" aria-label="Дуу">🔊</button>
+    <button class="icon-btn open-rules" aria-label="Дүрэм">?</button>
+  </div>
+
+  <div id="opponents" class="opponents"></div>
+
+  <div class="infobar">
+    <div class="deck-zone" id="deckZone">
+      <div id="trumpCardSlot" class="trump-slot"></div>
+      <div id="deckStack" class="deck-stack"></div>
+      <div class="deck-count"><b id="deckCount">0</b><span>багцад</span></div>
+    </div>
+    <div class="trump-badge" id="trumpBadge">
+      <span class="lbl">Гол</span>
+      <svg class="trump-suit"><use href="#s-S"/></svg>
+    </div>
+    <div class="discard-zone" id="discardZone">
+      <div class="discard-pile"></div>
+      <div class="deck-count"><b id="discardCount">0</b><span>хаягдсан</span></div>
+    </div>
+  </div>
+
+  <div id="table" class="table"></div>
+
+  <div class="status" id="status"></div>
+
+  <div class="actions" id="actions">
+    <button id="swapBtn" class="btn gold small">7 солих</button>
+    <button id="pickupBtn" class="btn danger">Авах</button>
+    <button id="playBtn" class="btn primary">Гаргах</button>
+  </div>
+
+  <div class="me-bar" id="meBar"></div>
+  <div id="hand" class="hand"></div>
+</section>
+
+<!-- ============ Цонхнууд ============ -->
+<div id="rulesModal" class="modal" hidden>
+  <div class="sheet">
+    <div class="sheet-head"><h2>Дүрэм</h2><button class="icon-btn close-modal" aria-label="Хаах">✕</button></div>
+    <div class="sheet-body rules">
+      <h4>Хөзөр</h4>
+      <p>52 модноос 4, 5, 6-г хасаж, 2 жокер нэмнэ. Нийт 42 мод. 2–5 хүн тоглоно. Тоглогч бүрт 5 эсвэл 7 мод тарааж, эхлэх хүнийг санамсаргүй сонгоно.</p>
+      <h4>Гол (козер)</h4>
+      <p>Тараасны дараа багцын дээд модыг сөхнө. Түүний өнгө гол болно. Улаан жокер гарвал ♥, хар жокер гарвал ♠ гол. Сөхсөн мод багцын ёроолд байрлаж, хамгийн сүүлд сугалагдана.</p>
+      <h4>Модны хүч</h4>
+      <p class="ranks">7 &lt; 8 &lt; 9 &lt; 10 &lt; J &lt; Q &lt; K &lt; 3 &lt; 2 &lt; A</p>
+      <p>Гол өнгийн мод энгийн бүх модыг дарна. Хар жокер бүх голыг, улаан жокер бүх модыг (хар жокерыг ч) дарна.</p>
+      <h4>Дарах</h4>
+      <p>Нэг модыг ижил өнгийн илүү хүчтэй мод, гол эсвэл жокероор дарна.</p>
+      <h4>Эхлэх</h4>
+      <p>Эхлэгч <b>1 мод</b>, эсвэл <b>хос + 1 мод</b> (3), эсвэл <b>2 хос + 1 мод</b> (5) гаргана. Хамгийн цөөн модтой тоглогчийн модны тооноос олныг гаргаж болохгүй.</p>
+      <h4>Тойрог</h4>
+      <p>Дараагийн тоглогч өмнөх хүний гаргасан мод бүрийг нэг нэгээр нь, ижил тооны модоор дарна. Тэгээд түүний дараагийн хүн түүний модыг дарна гэх мэт.</p>
+      <p>Дарж чадахгүй эсвэл хүсэхгүй бол газрын <b>бүх модыг авна</b>. Дараа нь дараагийн хүн шинээр эхэлнэ.</p>
+      <p>Тойргийн бүх тоглогч дарж дууссан бол газрын мод хаягдаж, <b>сүүлд дарсан хүн</b> шинээр эхэлнэ.</p>
+      <h4>Нөхөх</h4>
+      <p>Нүүдэл бүрийн дараа багцаас анхны тоондоо хүртэл нөхөж авна.</p>
+      <h4>Төгсгөл</h4>
+      <p>Багц дууссаны дараа модоо дуусгасан хүн гарна. Хамгийн сүүлд модтой үлдсэн хүн <b>хожигдоно</b>.</p>
+      <h4>Нэмэлт дүрэм</h4>
+      <p>Өрөөний эзэн асаасан бол голын 7-той тоглогч өөрийн ээлжээр түүнийг сөхсөн модтой сольж болно.</p>
+      <h4>Хэрхэн тоглох вэ</h4>
+      <p><b>Гаргах:</b> модоо товшиж сонгоод «Гаргах» дарна. Гаргаж болох мод гэрэлтэнэ.</p>
+      <p><b>Дарах:</b> газрын модыг сонгоод (шар хүрээтэй), түүнийг дарах гэрэлтсэн модоо товшино. Бүгдийг нь тавьсны дараа «Дарах» дарна. Тавьсан модоо дахин товшвол буцна.</p>
+    </div>
+  </div>
+</div>
+
+<div id="overModal" class="modal" hidden>
+  <div class="sheet small-sheet">
+    <div class="sheet-head"><h2 id="overTitle">Тоглолт дууслаа</h2></div>
+    <div class="sheet-body">
+      <ol id="overList" class="over-list"></ol>
+      <p id="overHint" class="muted center"></p>
+      <div class="col-btns">
+        <button id="againBtn" class="btn primary big">Дахин тоглох</button>
+        <button id="toLobbyBtn" class="btn ghost host-only">Тохиргоо, тоглогч өөрчлөх</button>
+        <button id="seeTableBtn" class="btn ghost">Ширээг харах</button>
+        <button class="btn link leave-btn">Нүүр хуудас</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="menuModal" class="modal" hidden>
+  <div class="sheet small-sheet">
+    <div class="sheet-head"><h2>Цэс</h2><button class="icon-btn close-modal" aria-label="Хаах">✕</button></div>
+    <div class="sheet-body col-btns">
+      <div id="menuRoomInfo" class="muted center"></div>
+      <button id="menuCopyBtn" class="btn gold">🔗 Линк хуулах</button>
+      <button id="menuRestartBtn" class="btn ghost host-only">↻ Шинээр эхлүүлэх</button>
+      <button class="btn danger leave-btn">Тоглолтоос гарах</button>
+    </div>
+  </div>
+</div>
+
+<div id="logModal" class="modal" hidden>
+  <div class="sheet">
+    <div class="sheet-head"><h2>Тэмдэглэл</h2><button class="icon-btn close-modal" aria-label="Хаах">✕</button></div>
+    <div class="sheet-body"><ol id="logList" class="log-list"></ol></div>
+  </div>
+</div>
+
+<div id="connOverlay" class="conn-overlay" hidden>
+  <div class="conn-box">
+    <div class="spinner"></div>
+    <p id="connText">Холбогдож байна…</p>
+    <button class="btn ghost small leave-btn">Нүүр хуудас</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" integrity="sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu" crossorigin="anonymous"></script>
+<script src="js/rules.js"></script>
+<script src="js/bot.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/net.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
