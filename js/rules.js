@@ -393,7 +393,8 @@
       state.discard += n;
       state.table = null;
       const leader = p.out ? nextActive(state, p.id) : p.id;
-      ev.push({ type: 'clear', count: n, leader });
+      // cols: үхэхийн өмнөх ширээ (юугаар дарсныг UI түр харуулна; ширээний мод нийтэд ил)
+      ev.push({ type: 'clear', count: n, leader, by: p.id, cols: t.cols.map(c => c.slice()) });
       addLog(state, 'Ширээн дээрх ' + n + ' мод үхлээ. ' + nameOf(state, leader) + ' гарна');
       state.turn = leader;
     } else {

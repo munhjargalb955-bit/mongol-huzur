@@ -32,6 +32,7 @@
   const WAIT_HOST_TEXT = 'Өрөөний эзэн одоогоор холбогдоогүй байна. Хүлээж байна…\n\n' +
     'Эзэн линк илгээхээр өөр апп руу шилжсэн бол тоглоомын хуудас руугаа буцаж ормогц та автоматаар нэгдэнэ. ' +
     'Код буруу бол «Нүүр хуудас» дарж дахин оруулна уу.';
+  const CLEAR_HOLD_MS = 1300; // app.js-ийн ширээ харуулах хугацаатай ойролцоо
   const WAIT_HOST_TRIES = 20; // ~1.5 минут хүлээгээд "өрөө олдсонгүй" гэнэ
   const STUCK_TEXT ='Өрөөний эзэнтэй холбогдож чадахгүй байна. Дахин оролдож байна…\n\n' +
     'Өрөө нээсэн хүний тоглоомын цонх нээлттэй байх ёстой (утсаар өөр апп руу шилжвэл холболт зогсдог). ' +
@@ -356,11 +357,13 @@
       const p = this.players.find(q => q.id === this.game.turn);
       if (!p || !p.isBot) return;
       const seq = this.game.seq;
+      // Ширээ үхсэн бол юугаар дарсныг бүгд харах хугацаа өгнө
+      const extra = (this.game.events || []).some(e => e.type === 'clear') ? CLEAR_HOLD_MS : 0;
       this.botTimer = setTimeout(() => {
         if (!this.game || this.game.seq !== seq || this.game.turn !== p.id) return;
         const a = Bot.chooseAction(R.viewFor(this.game, p.id));
         if (a) this.act(p.id, a);
-      }, 800 + Math.random() * 700);
+      }, extra + 800 + Math.random() * 700);
     }
 
     persist() {

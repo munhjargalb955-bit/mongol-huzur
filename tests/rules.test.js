@@ -370,6 +370,17 @@ test('Хөзрийн 7 солих: сөхсөн модыг сугалсны да
   assert.equal(R.canSwap7(s, 'a'), false, 'сөхсөн мод газарт алга');
 });
 
+test('Ширээ үхэхэд юугаар дарсан нь бүх тоглогчид мэдэгдэнэ', () => {
+  const s = makeState({ hands: { a: ['9C', 'JD'], b: ['QC', '8H'] }, deck: ['AS', 'JC', '10D', '8D', '9H', 'JH', 'QH'], trump: 'S', trumpCard: 'AS' });
+  assert.ok(act(s, 'a', { type: 'lead', cards: ['9C'] }).ok);
+  assert.ok(act(s, 'b', { type: 'beat', cards: ['QC'] }).ok);
+  assert.equal(s.table, null);
+  const clr = R.viewFor(s, 'a').events.find(e => e.type === 'clear');
+  assert.ok(clr, 'clear үйлдэл');
+  assert.deepEqual(clr.cols, [['9C', 'QC']]);
+  assert.equal(clr.by, 'b');
+});
+
 // ---------- Нууцлал ----------
 
 test('Харагдац: зөвхөн өөрийн мод, бусдын модны тоо', () => {

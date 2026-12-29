@@ -260,6 +260,8 @@ body.is-local #roomCard, body.is-local #menuCopyBtn { display: none !important; 
 .col.target .card.top { box-shadow: 0 0 0 3px var(--gold), 0 0 18px rgba(232,189,82,.85); animation: targetPulse 1.2s ease-in-out infinite; }
 @keyframes targetPulse { 50% { box-shadow: 0 0 0 3px var(--gold2), 0 0 26px rgba(246,215,126,.95); } }
 .col .card.pending { box-shadow: 0 0 0 2px #7ee2ae, 0 6px 14px rgba(0,0,0,.5); }
+.table.holding .table-cap { color: var(--gold2); font-weight: 700; }
+.table.holding .col .card.beater { box-shadow: 0 0 0 2px var(--gold2), 0 6px 16px rgba(0,0,0,.55); }
 .col-hint { position: absolute; left: 50%; bottom: -15px; transform: translateX(-50%); font-size: 10px; color: rgba(255,255,255,.6); white-space: nowrap; }
 
 .status { text-align: center; padding: 4px 12px 2px; min-height: 58px; }

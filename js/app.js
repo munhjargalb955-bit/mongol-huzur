@@ -37,7 +37,9 @@
     overHidden: false,
     autoplay: false,
     autoTimer: null,
+    hold: null, // ширээ үхэхийн өмнө юугаар дарсныг түр харуулах: {cols, by, seq, timer}
   };
+  const CLEAR_HOLD_MS = 1200;
 
   // ------------------------------------------------------------------
   //  Туслахууд
@@ -306,7 +308,11 @@
     const newGame = ui.lastGameNo !== v.gameNo;
     if (newGame) { ui.overShown = null; ui.overHidden = false; closeModal('#overModal'); }
     const isNewSeq = newGame || g.seq !== ui.lastSeq;
+    // Шинэ нүүдэл ирсэн бол түр харуулж буй ширээг шууд үхсэн мод руу явуулна
+    if (ui.hold && (newGame || firstShow || g.seq !== ui.hold.seq)) releaseHold(false);
     const before = (newGame || firstShow) ? new Map() : capture();
+    const clr = isNewSeq && !newGame && !firstShow ? (g.events || []).find(e => e.type === 'clear' && e.cols) : null;
+    if (clr) ui.hold = { cols: clr.cols, by: clr.by, seq: g.seq, timer: setTimeout(() => releaseHold(true), CLEAR_HOLD_MS) };
     syncSelection(g);
 
     const mine = isMyTurn(g);
@@ -398,8 +404,53 @@
     }
   }
 
+  /** Ширээний баганын өргөнийг газрын хэмжээнд тааруулна. */
+  function fitTable(t, cols, extra) {
+    const k = cols.length;
+    const W = t.clientWidth || 340;
+    const H = t.clientHeight || 260;
+    const maxStack = Math.max(...cols.map(c => c.length)) + extra;
+    let cw = Math.min(78, (W - 12 - (k - 1) * 10) / k);
+    const hFit = (H - 34) / (1.4 + (maxStack - 1) * 0.36);
+    cw = Math.max(36, Math.min(cw, hFit));
+    t.style.setProperty('--tcw', cw.toFixed(1) + 'px');
+  }
+
+  /** Бүгд дарсан ширээг үхэхээс өмнө түр харуулна: хамгийн сүүлд дарсан мод тодорно. */
+  function renderHeldTable(t, g) {
+    const h = ui.hold;
+    fitTable(t, h.cols, 0);
+    const n = h.cols.reduce((a, c) => a + c.length, 0);
+    const html = h.cols.map(col => '<div class="col" style="--n:' + col.length + '">' +
+      col.map((c, j) => C.face(c, { cls: j === col.length - 1 ? 'top beater' : 'under', attrs: ' style="--j:' + j + '"' })).join('') +
+      '</div>').join('');
+    const who = h.by === g.you ? 'Та дарлаа' : playerName(ui.view, h.by) + ' дарлаа';
+    t.classList.add('holding');
+    t.innerHTML = '<div class="table-cap">' + esc(who) + ' · ' + n + ' мод үхэж байна</div><div class="cols">' + html + '</div>';
+  }
+
+  function releaseHold(rerender) {
+    const h = ui.hold;
+    if (!h) return;
+    clearTimeout(h.timer);
+    ui.hold = null;
+    const dest = rectOf('#discardZone');
+    const still = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (still && dest && document.body.dataset.screen === 'game') {
+      let i = 0;
+      $$('#table [data-cid]').forEach(el => {
+        const r = el.getBoundingClientRect();
+        if (r.width) flyGhost(el.outerHTML, r, dest, i++ * 35, el.offsetWidth, 'discard');
+      });
+    }
+    S.play('clear');
+    if (rerender && ui.view && ui.view.game) renderTable(ui.view.game, isMyTurn(ui.view.game));
+  }
+
   function renderTable(g, mine) {
     const t = $('#table');
+    t.classList.remove('holding');
+    if (!g.table && ui.hold) { renderHeldTable(t, g); return; }
     if (!g.table) {
       const who = g.phase === 'playing' ? (g.turn === g.you ? 'Та гарна' : playerName(ui.view, g.turn) + ' гарна') : '';
       t.innerHTML = '<div class="table-empty"><svg viewBox="-42 -42 84 84"><use href="#ulzii" x="-42" y="-42" width="84" height="84"/></svg><span>' + esc(who) + '</span></div>';
@@ -407,14 +458,7 @@
       return;
     }
     const k = g.table.k;
-    const W = t.clientWidth || 340;
-    const H = t.clientHeight || 260;
-    const maxStack = Math.max(...g.table.cols.map(c => c.length)) + (mine && g.mode === 'beat' ? 1 : 0);
-    // Баганын өргөнийг газрын хэмжээнд тааруулна
-    let cw = Math.min(78, (W - 12 - (k - 1) * 10) / k);
-    const hFit = (H - 34) / (1.4 + (maxStack - 1) * 0.36);
-    cw = Math.max(36, Math.min(cw, hFit));
-    t.style.setProperty('--tcw', cw.toFixed(1) + 'px');
+    fitTable(t, g.table.cols, mine && g.mode === 'beat' ? 1 : 0);
     const beatMode = mine && g.mode === 'beat';
     const tp = tops(g);
     const html = g.table.cols.map((col, i) => {
@@ -748,7 +792,7 @@
     const clear = evs.find(e => e.type === 'clear');
     let dest = null, kind = '';
     if (pick && pick.pid !== g.you) { dest = rectOf('#opponents [data-pid="' + pick.pid + '"] .fan'); kind = 'pickup'; }
-    else if (clear) { dest = rectOf('#discardZone'); kind = 'discard'; }
+    else if (clear && !ui.hold) { dest = rectOf('#discardZone'); kind = 'discard'; }
     if (dest) {
       let i = 0;
       for (const [id, info] of before) {
@@ -772,7 +816,7 @@
         toast((e.pid === g.you ? 'Та' : playerName(ui.view, e.pid)) + ' хөзрийн 7-г ' + R.cardLabel(e.card) + ' модтой сольлоо', 'ok');
       }
       else if (e.type === 'pickup') { setTimeout(() => S.play('pickup'), t * 80); }
-      else if (e.type === 'clear') { setTimeout(() => S.play('clear'), 380); }
+      else if (e.type === 'clear' && !ui.hold) { setTimeout(() => S.play('clear'), 380); }
       else if (e.type === 'draw' && e.pid === g.you) { setTimeout(() => S.play('draw'), 300); }
     }
   }
