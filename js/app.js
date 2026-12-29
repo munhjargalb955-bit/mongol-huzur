@@ -155,6 +155,7 @@
     store.set(SESSION_KEY, JSON.stringify({ role: ui.role }), true);
     showScreen('lobby');
     renderLobbyPlaceholder(host.local ? 'Боттой тоглох' : 'Өрөө нээж байна…');
+    renderConn();
   }
 
   function startClient(code, name, rejoin) {
@@ -168,6 +169,7 @@
     setUrlRoom(code);
     showScreen('lobby');
     renderLobbyPlaceholder('Өрөө ' + code, code);
+    renderConn();
   }
 
   function leaveToHome(ask) {
@@ -447,7 +449,7 @@
         const k = g.table.k;
         main = 'Таны ээлж: ' + (k > 1 ? k + ' модыг' : 'модыг') + ' дарна уу';
         const can = R.findBeat(tops(g), g.hand, g.trump);
-        if (!can) sub = 'Дарах мод хүрэлцэхгүй байна — «Авах» дарна уу';
+        if (!can) sub = 'Дарах мод хүрэлцэхгүй байна — «Барих» дарна уу';
         else {
           const left = ui.assign.filter(x => !x).length;
           sub = left ? 'Шар хүрээтэй модыг дарах гэрэлтсэн модоо товшино уу' + (k > 1 ? ' (' + (k - left) + '/' + k + ')' : '') : '✓ Бүгдийг дарахад бэлэн';
@@ -474,12 +476,12 @@
     if (g.mode === 'lead') {
       pick.hidden = true;
       const ok = ui.sel.length > 0 && !R.leadError(ui.sel, g.limit);
-      play.textContent = ui.sel.length ? 'Гаргах (' + ui.sel.length + ')' : 'Гаргах';
+      play.textContent = ui.sel.length ? 'Гарах (' + ui.sel.length + ')' : 'Гарах';
       play.disabled = !ok;
     } else {
       pick.hidden = false;
       const n = g.table.cols.reduce((a, c) => a + c.length, 0);
-      pick.textContent = 'Авах (' + n + ')';
+      pick.textContent = 'Барих (' + n + ')';
       const all = ui.assign.length && ui.assign.every(Boolean);
       play.textContent = 'Дарах';
       play.disabled = !all;

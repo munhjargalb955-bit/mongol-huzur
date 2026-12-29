@@ -23,6 +23,15 @@
     return String(n || '').replace(/[<>&"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
   }
   function peerOk() { return typeof window.Peer === 'function'; }
+  // PeerJS-ийн суурилуулсан TURN серверүүд ажиллахаа больсон тул ICE-ийг js/config.js-ээс авна
+  function peerOptions() {
+    const cfg = window.HUZUR_CONFIG || {};
+    const ice = Array.isArray(cfg.iceServers) && cfg.iceServers.length ? cfg.iceServers : [{ urls: 'stun:stun.l.google.com:19302' }];
+    return { debug: 1, config: { iceServers: ice } };
+  }
+  const STUCK_TEXT = 'Өрөөний эзэнтэй холбогдож чадахгүй байна. Дахин оролдож байна…\n\n' +
+    'Өрөө нээсэн хүний тоглоомын цонх нээлттэй байх ёстой (утсаар өөр апп руу шилжвэл холболт зогсдог). ' +
+    'Өөр өөр сүлжээнд байвал нэг Wi-Fi-д холбогдоод үзээрэй.';
   const NET_ERRORS = ['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'];
 
   // =====================================================================
@@ -64,6 +73,14 @@
       }
       this.onHide = () => this.notifyLeaving();
       window.addEventListener('pagehide', this.onHide);
+      // Утсаар өөр апп руу шилжээд буцахад серверийн холболтыг шууд сэргээнэ
+      this.onVis = () => {
+        const p = this.peer;
+        if (document.visibilityState === 'visible' && p && !this.closed && !p.destroyed && p.disconnected) {
+          try { p.reconnect(); } catch (e) { /* */ }
+        }
+      };
+      document.addEventListener('visibilitychange', this.onVis);
     }
 
     get isHost() { return true; }
@@ -72,7 +89,7 @@
     openPeer(attempt) {
       if (this.closed) return;
       this.h.onStatus({ type: 'connecting', text: attempt ? 'Өрөөг сэргээж байна…' : 'Өрөө нээж байна…' });
-      const peer = new window.Peer(PREFIX + this.code, { debug: 1 });
+      const peer = new window.Peer(PREFIX + this.code, peerOptions());
       this.peer = peer;
       peer.on('open', () => {
         if (this.closed) return;
@@ -351,6 +368,7 @@
       clearTimeout(this.botTimer);
       clearInterval(this.hb);
       window.removeEventListener('pagehide', this.onHide);
+      document.removeEventListener('visibilitychange', this.onVis);
       try { sessionStorage.removeItem(HOST_KEY); } catch (e) { /* */ }
       const peer = this.peer;
       setTimeout(() => { try { if (peer) peer.destroy(); } catch (e) { /* */ } }, 400);
@@ -379,6 +397,7 @@
       this.attempt = 0;
       this.hostLeft = false;
       this.reconnTimer = null;
+      this.fails = 0;
       if (!peerOk()) { setTimeout(() => this.h.onFatal('Сүлжээний сан (PeerJS) ачаалагдсангүй. Интернэтээ шалгаад дахин оролдоно уу.'), 0); return; }
       this.h.onStatus({ type: 'connecting', text: 'Өрөөнд холбогдож байна…' });
       this.createPeer();
@@ -390,7 +409,7 @@
     createPeer() {
       if (this.closed) return;
       if (this.peer && !this.peer.destroyed) try { this.peer.destroy(); } catch (e) { /* */ }
-      const peer = new window.Peer({ debug: 1 });
+      const peer = new window.Peer(peerOptions());
       this.peer = peer;
       peer.on('open', () => { if (this.peer === peer) this.connect(); });
       peer.on('disconnected', () => {
@@ -426,17 +445,33 @@
       const conn = this.peer.connect(PREFIX + this.code, { reliable: true, serialization: 'json' });
       this.conn = conn;
       const openTimer = setTimeout(() => {
-        if (this.conn === conn && !conn.open) { conn._dead = true; try { conn.close(); } catch (e) { /* */ } this.scheduleReconnect(); }
+        if (this.conn === conn && !conn.open) this.failAttempt(conn);
       }, 9000);
       conn.on('open', () => {
         clearTimeout(openTimer);
         if (this.conn !== conn) return;
+        conn._opened = true;
         this.lastMsg = Date.now();
         this.send({ t: 'hello', token: this.token, name: this.name });
       });
       conn.on('data', msg => this.onMsg(conn, msg));
-      conn.on('close', () => { if (this.conn === conn && !conn._dead) this.lost(); });
-      conn.on('error', () => { if (this.conn === conn && !conn._dead) this.lost(); });
+      const onEnd = () => {
+        if (this.conn !== conn || conn._dead) return;
+        clearTimeout(openTimer);
+        if (conn._opened) this.lost(); else this.failAttempt(conn);
+      };
+      conn.on('close', onEnd);
+      conn.on('error', onEnd);
+    }
+
+    /** Эзэнтэй WebRTC холболт тогтсонгүй (сүлжээ, эсвэл эзний цонх идэвхгүй). */
+    failAttempt(conn) {
+      conn._dead = true;
+      try { conn.close(); } catch (e) { /* */ }
+      if (this.closed) return;
+      this.fails++;
+      if (this.fails >= 2 && !this.hostLeft) this.h.onStatus({ type: this.everConnected ? 'reconnecting' : 'connecting', text: STUCK_TEXT });
+      this.scheduleReconnect();
     }
 
     send(msg) {
@@ -449,7 +484,7 @@
       this.lastMsg = Date.now();
       switch (msg.t) {
         case 'welcome':
-          this.everConnected = true; this.attempt = 0; this.hostLeft = false; this.id = msg.id;
+          this.everConnected = true; this.attempt = 0; this.fails = 0; this.hostLeft = false; this.id = msg.id;
           this.h.onStatus({ type: 'online' });
           break;
         case 'state': this.h.onView(msg.view); break;
