@@ -73,8 +73,8 @@
   }
 
   function cardLabel(c) {
-    if (c === RED_JOKER) return 'Улаан жокер';
-    if (c === BLACK_JOKER) return 'Хар жокер';
+    if (c === RED_JOKER) return 'Улаан хүн';
+    if (c === BLACK_JOKER) return 'Хар хүн';
     return rankOf(c) + SUIT_SYMBOL[suitOf(c)];
   }
 
@@ -116,8 +116,8 @@
     if (!Array.isArray(cards) || cards.length === 0) return 'Мод сонгоно уу';
     const n = cards.length;
     if (new Set(cards).size !== n) return 'Ижил мод давхардсан байна';
-    if (!LEAD_SIZES.includes(n)) return '1 мод, хос + 1, эсвэл 2 хос + 1 мод гаргана';
-    if (n > limit) return 'Хамгийн цөөн модтой тоглогчоос олон мод гаргаж болохгүй (дээд тал нь ' + maxLeadSize(limit) + ')';
+    if (!LEAD_SIZES.includes(n)) return '1 мод, хос + 1, эсвэл 2 хос + 1 модоор гарна';
+    if (n > limit) return 'Хамгийн цөөн модтой тоглогчоос олон модоор гарч болохгүй (дээд тал нь ' + maxLeadSize(limit) + ')';
     if (n === 1) return null;
     const need = (n - 1) / 2;
     if (pairCount(cards) < need) return n === 3 ? 'Хос + 1 мод байх ёстой' : '2 хос + 1 мод байх ёстой';
@@ -262,12 +262,13 @@
       turn: first,
       discard: 0,
       finished: [],
+      winner: null,
       loser: null,
       log: [],
       seq: 0,
       events: [{ type: 'deal' }],
     };
-    addLog(state, 'Мод тарааллаа. Сөхсөн мод: ' + cardLabel(trumpCard) + ', гол: ' + SUIT_SYMBOL[trump]);
+    addLog(state, 'Мод тарааллаа. Сөхсөн мод: ' + cardLabel(trumpCard) + ', хөзөр: ' + SUIT_SYMBOL[trump]);
     addLog(state, nameOf(state, first) + ' эхэлнэ');
     return state;
   }
@@ -320,7 +321,10 @@
     p.hand = p.hand.filter(c => !cards.includes(c));
   }
 
-  /** Нүүдлийн дараах: нөхөх, гарах, хожигдол шалгах. */
+  /**
+   * Нүүдлийн дараах: нөхөх, хожсон эсэхийг шалгах.
+   * Газарт мод дууссаны дараа модоо түрүүлж дуусгасан хүн хожиж, тоглолт тэр даруй дуусна.
+   */
   function afterMove(state, p, ev) {
     let drawn = 0;
     while (p.hand.length < state.handSize && state.deck.length) {
@@ -328,24 +332,18 @@
       drawn++;
     }
     if (drawn) ev.push({ type: 'draw', pid: p.id, count: drawn });
-    if (state.deck.length === 0) {
-      for (const q of state.players) {
-        if (!q.out && q.hand.length === 0) {
-          q.out = true;
-          state.finished.push(q.id);
-          ev.push({ type: 'out', pid: q.id, place: state.finished.length });
-          addLog(state, q.name + ' модоо дуусгаж гарлаа (' + state.finished.length + '-р байр)');
-        }
-      }
-    }
-    const act = activePlayers(state);
-    if (act.length <= 1) {
-      state.phase = 'over';
-      state.loser = act.length ? act[0].id : null;
-      state.turn = null;
-      ev.push({ type: 'over', loser: state.loser });
-      addLog(state, state.loser ? act[0].name + ' хожигдлоо!' : 'Тэнцлээ');
-    }
+    if (state.deck.length) return;
+    const w = !p.out && p.hand.length === 0 ? p : state.players.find(q => !q.out && q.hand.length === 0);
+    if (!w) return;
+    w.out = true;
+    state.finished.push(w.id);
+    state.winner = w.id;
+    const rest = state.players.filter(q => q !== w);
+    state.loser = rest.length === 1 ? rest[0].id : null;
+    state.phase = 'over';
+    state.turn = null;
+    ev.push({ type: 'over', winner: w.id, loser: state.loser });
+    addLog(state, w.name + ' модоо түрүүлж дуусгаад хожлоо!');
   }
 
   function doLead(state, p, cards, ev) {
@@ -364,7 +362,7 @@
     }
     state.table = { cols: cards.map(c => [c]), k: cards.length, leader: p.id, last: p.id, queue };
     ev.push({ type: 'lead', pid: p.id, cards: cards.slice() });
-    addLog(state, p.name + ' ' + cards.length + ' мод гаргалаа');
+    addLog(state, p.name + ' ' + cards.length + ' модоор гарлаа');
     afterMove(state, p, ev);
     if (state.phase === 'playing') state.turn = state.table.queue[0];
     return null;
@@ -372,7 +370,7 @@
 
   function doBeat(state, p, cards, ev) {
     const t = state.table;
-    if (!t) return 'Одоо мод гаргах ээлж байна';
+    if (!t) return 'Одоо гарах ээлж байна';
     if (!Array.isArray(cards) || cards.length !== t.k) return t.k + ' мод тавих ёстой';
     const own = checkOwn(p, cards);
     if (own) return own;
@@ -396,7 +394,7 @@
       state.table = null;
       const leader = p.out ? nextActive(state, p.id) : p.id;
       ev.push({ type: 'clear', count: n, leader });
-      addLog(state, 'Газрын ' + n + ' мод хаягдлаа. ' + nameOf(state, leader) + ' эхэлнэ');
+      addLog(state, 'Ширээн дээрх ' + n + ' мод үхлээ. ' + nameOf(state, leader) + ' гарна');
       state.turn = leader;
     } else {
       state.turn = t.queue[0];
@@ -406,16 +404,16 @@
 
   function doPickup(state, p, ev) {
     const t = state.table;
-    if (!t) return 'Газар мод алга байна';
+    if (!t) return 'Ширээн дээр мод алга байна';
     const all = [].concat.apply([], t.cols);
     p.hand.push.apply(p.hand, all);
     state.table = null;
     ev.push({ type: 'pickup', pid: p.id, count: all.length, cards: all });
-    addLog(state, p.name + ' газрын ' + all.length + ' модыг авлаа');
+    addLog(state, p.name + ' ширээн дээрх ' + all.length + ' модыг барьлаа');
     afterMove(state, p, ev);
     if (state.phase === 'playing') {
       state.turn = nextActive(state, p.id);
-      addLog(state, nameOf(state, state.turn) + ' эхэлнэ');
+      addLog(state, nameOf(state, state.turn) + ' гарна');
     }
     return null;
   }
@@ -439,7 +437,7 @@
     state.deck[0] = seven;
     state.trumpCard = seven;
     ev.push({ type: 'swap7', pid: p.id, card: old, seven });
-    addLog(state, p.name + ' голын 7-г ' + cardLabel(old) + ' модтой сольлоо');
+    addLog(state, p.name + ' хөзрийн 7-г ' + cardLabel(old) + ' модтой сольлоо');
     return null;
   }
 
@@ -496,6 +494,7 @@
       maxLead: maxLeadSize(limit),
       canSwap7: canSwap7(state, pid),
       finished: state.finished.slice(),
+      winner: state.winner,
       loser: state.loser,
       seq: state.seq,
       events: JSON.parse(JSON.stringify(state.events || [])),

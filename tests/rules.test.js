@@ -263,22 +263,31 @@ test('Ээлжгүй тоглогч нүүж болохгүй', () => {
 
 // ---------- Гарах, хожигдох ----------
 
-test('Багц дууссаны дараа модоо дуусгасан хүн гарч, сүүлд үлдсэн нь хожигдоно', () => {
+test('Газарт мод дууссаны дараа модоо түрүүлж дуусгасан хүн хожиж, тоглолт шууд дуусна', () => {
   const s = makeState({ hands: { a: ['8H'], b: ['10H'], c: ['7C', 'QH'] }, deck: [], trump: 'S' });
   assert.ok(act(s, 'a', { type: 'lead', cards: ['8H'] }).ok);
-  assert.ok(R.getPlayer(s, 'a').out);
-  assert.deepEqual(s.finished, ['a']);
-  assert.equal(s.phase, 'playing');
-  assert.ok(act(s, 'b', { type: 'beat', cards: ['10H'] }).ok);
-  assert.deepEqual(s.finished, ['a', 'b']);
   assert.equal(s.phase, 'over');
-  assert.equal(s.loser, 'c');
+  assert.equal(s.winner, 'a');
+  assert.deepEqual(s.finished, ['a']);
+  assert.equal(s.loser, null, '3 тоглогчтой үед ганц хожигдогч гэж байхгүй');
+  assert.equal(s.turn, null);
+  assert.equal(act(s, 'b', { type: 'beat', cards: ['10H'] }).ok, false, 'дууссан тоглолтод нүүхгүй');
 });
 
-test('Хоёр тоглогч: сүүлийн модоо гаргавал нөгөө нь хожигдоно', () => {
+test('Дарж байгаад модоо дуусгасан хүн ч хожно', () => {
+  const s = makeState({ hands: { a: ['8H', '7C'], b: ['10H'], c: ['JH', 'QD'] }, deck: [], trump: 'S' });
+  assert.ok(act(s, 'a', { type: 'lead', cards: ['8H'] }).ok);
+  assert.equal(s.phase, 'playing');
+  assert.ok(act(s, 'b', { type: 'beat', cards: ['10H'] }).ok);
+  assert.equal(s.phase, 'over');
+  assert.equal(s.winner, 'b');
+});
+
+test('Хоёр тоглогч: сүүлийн модоороо гарвал хожиж, нөгөө нь хожигдоно', () => {
   const s = makeState({ hands: { a: ['8H'], b: ['10H', '7C'] }, deck: [], trump: 'S' });
   assert.ok(act(s, 'a', { type: 'lead', cards: ['8H'] }).ok);
   assert.equal(s.phase, 'over');
+  assert.equal(s.winner, 'a');
   assert.equal(s.loser, 'b');
   assert.equal(act(s, 'b', { type: 'pickup' }).ok, false, 'дууссан тоглолтод нүүхгүй');
 });
@@ -290,14 +299,14 @@ test('Багцад мод байхад модоо дуусгасан ч гара
   assert.equal(hand(s, 'a').length, 2);
 });
 
-test('Сүүлд дарсан хүн гарсан бол дараагийн идэвхтэй хүн эхэлнэ', () => {
-  const s = makeState({ hands: { a: ['8H', '7C', '7D'], b: ['10H', 'QD'], c: ['JH'] }, deck: [], trump: 'S' });
+test('Тойрог дуусахад модтой хэвээр бол сүүлд дарсан хүн эхэлнэ', () => {
+  const s = makeState({ hands: { a: ['8H', '7C', '7D'], b: ['10H', 'QD'], c: ['JH', '9D'] }, deck: [], trump: 'S' });
   assert.ok(act(s, 'a', { type: 'lead', cards: ['8H'] }).ok);
   assert.ok(act(s, 'b', { type: 'beat', cards: ['10H'] }).ok);
   assert.ok(act(s, 'c', { type: 'beat', cards: ['JH'] }).ok);
-  assert.ok(R.getPlayer(s, 'c').out);
+  assert.equal(s.phase, 'playing');
   assert.equal(s.table, null);
-  assert.equal(s.turn, 'a');
+  assert.equal(s.turn, 'c');
 });
 
 // ---------- Голын 7 солих ----------
@@ -336,7 +345,7 @@ test('Харагдац: зөвхөн өөрийн мод, бусдын модн�
 
 // ---------- Бүтэн тоглолт ----------
 
-test('Ботуудаар 400 бүтэн тоглолт: дүрэм зөрчихгүй, модны тоо хадгалагдана, хожигдогч тодорно', () => {
+test('Ботуудаар 400 бүтэн тоглолт: дүрэм зөрчихгүй, модны тоо хадгалагдана, хожсон хүн тодорно', () => {
   let swaps = 0;
   for (let seed = 1; seed <= 400; seed++) {
     const rnd = R.mulberry32(seed * 7919);
@@ -354,10 +363,12 @@ test('Ботуудаар 400 бүтэн тоглолт: дүрэм зөрчих�
       assert.equal(R.totalCards(s), 42, 'seed ' + seed + ' модны тоо');
       assert.ok(++moves < 4000, 'seed ' + seed + ' хэт урт');
     }
-    assert.ok(s.loser, 'хожигдогч байна');
-    assert.equal(s.finished.length, n - 1);
-    assert.ok(!s.finished.includes(s.loser));
-    assert.ok(R.getPlayer(s, s.loser).hand.length > 0);
+    assert.ok(s.winner, 'хожсон хүн байна');
+    assert.deepEqual(s.finished, [s.winner]);
+    assert.equal(s.deck.length, 0);
+    assert.equal(R.getPlayer(s, s.winner).hand.length, 0);
+    for (const p of s.players) if (p.id !== s.winner) assert.ok(p.hand.length > 0, 'бусад нь модтой');
+    assert.equal(s.loser, n === 2 ? s.players.find(p => p.id !== s.winner).id : null);
   }
   assert.ok(swaps > 0, 'голын 7 солих тохиолдол гарсан');
 });

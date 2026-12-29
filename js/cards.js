@@ -40,9 +40,9 @@
     if (R.isJoker(id)) {
       const red = id === R.RED_JOKER;
       return '<div class="card face joker ' + (red ? 'red' : 'black') + cls + '" data-cid="' + id + '"' + attrs + '>' +
-        '<div class="idx tl"><b>Ж</b><i>★</i></div><div class="idx br"><b>Ж</b><i>★</i></div>' +
+        '<div class="idx tl"><b>Х</b><i>★</i></div><div class="idx br"><b>Х</b><i>★</i></div>' +
         '<div class="art joker-art"><svg class="fig" viewBox="0 0 60 84"><use href="#fig-X"/></svg>' +
-        '<span class="face-name">' + (red ? 'Улаан жокер' : 'Хар жокер') + '</span></div></div>';
+        '<span class="face-name">' + (red ? 'Улаан хүн' : 'Хар хүн') + '</span></div></div>';
     }
     const r = R.rankOf(id), s = R.suitOf(id);
     const color = R.isRed(id) ? 'red' : 'black';

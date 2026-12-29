@@ -12,6 +12,7 @@
   const SESSION_KEY = 'huzur.session';
   const TOKEN_KEY = 'huzur.token';
   const NAME_KEY = 'huzur.name';
+  const ORDER_KEY = 'huzur.order';
 
   const store = {
     get(k, sess) { try { return (sess ? sessionStorage : localStorage).getItem(k); } catch (e) { return null; } },
@@ -315,19 +316,19 @@
     $('#opponents').innerHTML = opps.map(p => {
       const info = vp(p.id);
       const turn = g.turn === p.id;
-      const place = g.finished.indexOf(p.id) + 1;
-      const loser = g.loser === p.id;
-      const cls = ['opp', turn ? 'turn' : '', p.out ? 'out' : '', info.online === false ? 'offline' : '', loser ? 'loser' : ''].join(' ');
+      const won = g.winner === p.id;
+      const loser = g.phase === 'over' && !won;
+      const cls = ['opp', turn ? 'turn' : '', won ? 'out' : '', info.online === false ? 'offline' : '', loser ? 'loser' : ''].join(' ');
       const backs = Math.min(p.count, 6);
       let fan = '';
       for (let i = 0; i < backs; i++) fan += C.back({ cls: 'mini', attrs: ' style="--i:' + i + ';--m:' + backs + '"' });
       let tag = '';
-      if (loser) tag = '<span class="otag bad">Хожигдсон</span>';
-      else if (p.out) tag = '<span class="otag good">' + place + '-р байр</span>';
+      if (won) tag = '<span class="otag good">Хожлоо</span>';
+      else if (loser) tag = '<span class="otag bad">Хожигдсон</span>';
       else if (info.botReplaced) tag = '<span class="otag warn">Бот тоглож байна</span>';
       else if (info.online === false) tag = '<span class="otag warn">Тасарсан</span>' +
         (v.isHost && g.phase === 'playing' && !info.isBot ? '<button class="mini-btn bot-replace" data-pid="' + p.id + '">Бот оруулах</button>' : '');
-      else if (turn) tag = '<span class="otag turn">' + (g.mode === 'beat' ? 'Дарна' : 'Гаргана') + '</span>';
+      else if (turn) tag = '<span class="otag turn">' + (g.mode === 'beat' ? 'Дарна' : 'Гарна') + '</span>';
       return '<div class="' + cls + '" data-pid="' + p.id + '">' +
         '<div class="fan">' + fan + '</div>' +
         '<div class="ocount">' + p.count + '</div>' +
@@ -358,13 +359,12 @@
     renderActions(g, mine);
 
     // --- Миний мэдээлэл ---
-    const myPlace = g.finished.indexOf(g.you) + 1;
     let meTag = '';
-    if (g.loser === g.you) meTag = '<span class="otag bad">Хожигдлоо</span>';
-    else if (meP && meP.out) meTag = '<span class="otag good">Та гарлаа · ' + myPlace + '-р байр</span>';
+    if (g.phase === 'over' && meP) meTag = g.winner === g.you ? '<span class="otag good">Хожлоо</span>' : '<span class="otag bad">Хожигдлоо</span>';
     else if (mine) meTag = '<span class="otag turn">Таны ээлж</span>';
     $('#meBar').innerHTML = '<span class="me-name">' + esc(meP ? meP.name : '') + '</span>' +
-      '<span class="me-count">' + g.hand.length + ' мод</span>' + meTag;
+      '<span class="me-count">' + g.hand.length + ' мод</span>' + meTag +
+      (ui.order && ui.orderKey === (v.room || 'local') + ':' + v.gameNo && g.hand.length > 1 ? '<button class="mini-btn sort-btn" title="Модыг автоматаар эрэмбэлэх">⇅ Эрэмбэлэх</button>' : '');
     $('#game').classList.toggle('my-turn', mine);
 
     // --- Гар ---
@@ -387,7 +387,7 @@
     if (g.phase === 'over') {
       if (ui.overShown !== v.gameNo) {
         ui.overShown = v.gameNo;
-        S.play(g.loser === g.you ? 'lose' : 'win');
+        S.play(g.winner === g.you || !g.players.some(p => p.id === g.you) ? 'win' : 'lose');
         setTimeout(() => { if (ui.view && ui.view.game && ui.view.game.phase === 'over' && !ui.overHidden) showOver(); }, firstShow ? 100 : 1300);
       } else if (!$('#overModal').hidden) showOver();
     }
@@ -396,7 +396,7 @@
   function renderTable(g, mine) {
     const t = $('#table');
     if (!g.table) {
-      const who = g.phase === 'playing' ? (g.turn === g.you ? 'Та эхэлнэ' : playerName(ui.view, g.turn) + ' эхэлнэ') : '';
+      const who = g.phase === 'playing' ? (g.turn === g.you ? 'Та гарна' : playerName(ui.view, g.turn) + ' гарна') : '';
       t.innerHTML = '<div class="table-empty"><svg viewBox="-42 -42 84 84"><use href="#ulzii" x="-42" y="-42" width="84" height="84"/></svg><span>' + esc(who) + '</span></div>';
       t.style.removeProperty('--tcw');
       return;
@@ -428,20 +428,20 @@
     const st = $('#status');
     let main = '', sub = '', cls = '';
     if (g.phase === 'over') {
-      main = g.loser === g.you ? 'Та хожигдлоо' : (g.loser ? playerName(v, g.loser) + ' хожигдлоо' : 'Тэнцлээ');
+      main = g.winner === g.you ? 'Та хожлоо!' : (g.winner ? playerName(v, g.winner) + ' хожлоо' : 'Тоглолт дууслаа');
       cls = 'over';
       sub = '<button class="mini-btn show-over">Үр дүн</button>';
     } else if (g.mode === 'lead') {
       if (mine) {
-        main = 'Таны ээлж: мод гаргана уу';
+        main = 'Таны ээлж: гарна уу';
         const err = ui.sel.length ? R.leadError(ui.sel, g.limit) : null;
         const more = err && R.canExtendLead(ui.sel, g.hand, g.limit);
-        sub = ui.sel.length ? (!err ? '✓ ' + ui.sel.length + ' мод гаргахад бэлэн' :
+        sub = ui.sel.length ? (!err ? '✓ ' + ui.sel.length + ' модоор гарахад бэлэн' :
           more ? 'Дахиад мод нэмнэ үү: хос + 1, эсвэл 2 хос + 1' : esc(err)) :
           (g.maxLead >= 5 ? '1 мод, хос + 1, эсвэл 2 хос + 1' : g.maxLead >= 3 ? '1 мод эсвэл хос + 1 (дээд тал нь 3)' : 'Зөвхөн 1 мод (хамгийн цөөн модтой хүнд 1-2 мод бий)');
         cls = 'mine';
       } else {
-        main = playerName(v, g.turn) + ' мод гаргана';
+        main = playerName(v, g.turn) + ' гарна';
       }
     } else {
       const prev = playerName(v, g.table.last);
@@ -489,8 +489,34 @@
     }
   }
 
+  /**
+   * Гарын модны дараалал. Тоглогч чирж өөрчилсөн бол түүнийг хадгална
+   * (шинэ мод баруун талд нэмэгдэнэ), өөрчлөөгүй бол автоматаар эрэмбэлнэ.
+   */
+  function orderedHand(g) {
+    const key = (ui.view.room || 'local') + ':' + ui.view.gameNo;
+    if (ui.orderKey !== key) {
+      const saved = store.json(ORDER_KEY, true);
+      ui.orderKey = key;
+      ui.order = saved && saved.key === key && Array.isArray(saved.order) ? saved.order : null;
+    }
+    const sorted = R.sortHand(g.hand, g.trump);
+    if (!ui.order) return sorted;
+    const have = new Set(g.hand);
+    const kept = ui.order.filter(c => have.has(c));
+    const keptSet = new Set(kept);
+    ui.order = kept.concat(sorted.filter(c => !keptSet.has(c)));
+    return ui.order;
+  }
+
+  function saveOrder() {
+    if (ui.order) store.set(ORDER_KEY, JSON.stringify({ key: ui.orderKey, order: ui.order }), true);
+    else store.del(ORDER_KEY, true);
+  }
+
   function renderHand(g, mine) {
-    const hand = R.sortHand(g.hand, g.trump);
+    if (drag.st && drag.st.on) commitDrag(false);
+    const hand = orderedHand(g);
     const el = $('#hand');
     const tp = tops(g);
     let shown = hand;
@@ -547,6 +573,103 @@
         el.insertBefore(br, c);
       }
     });
+  }
+
+  // ------------------------------------------------------------------
+  //  Гарын модыг чирж байрлуулах
+  // ------------------------------------------------------------------
+  const drag = { st: null, last: 0 };
+
+  function handCards() { return Array.from($('#hand').querySelectorAll('.card[data-cid]')); }
+
+  function onDragStart(e) {
+    if (e.button > 0 || drag.st) return;
+    const card = e.target.closest('.card[data-cid]');
+    if (!card) return;
+    drag.st = { card, id: e.pointerId, x0: e.clientX, y0: e.clientY, on: false };
+  }
+
+  function onDragMove(e) {
+    const d = drag.st;
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.on) {
+      if (Math.abs(e.clientX - d.x0) < 8 && Math.abs(e.clientY - d.y0) < 8) return;
+      if (!d.card.isConnected) { drag.st = null; return; }
+      d.on = true;
+      const r = d.card.getBoundingClientRect();
+      d.gx = d.x0 - r.left; d.gy = d.y0 - r.top;
+      try { d.card.setPointerCapture(e.pointerId); } catch (err) { /* */ }
+      d.card.classList.add('dragging');
+      $('#hand').classList.add('sorting');
+    }
+    e.preventDefault();
+    const hand = $('#hand');
+    const hr = hand.getBoundingClientRect();
+    const px = e.clientX - hr.left - hand.clientLeft;
+    const py = e.clientY - hr.top - hand.clientTop;
+    const others = handCards().filter(c => c !== d.card);
+    if (others.length) {
+      // Заагчид хамгийн ойр мөр, тэр мөрөн дэх байрлал
+      let rowTop = others[0].offsetTop, best = Infinity;
+      for (const c of others) {
+        const dist = Math.abs(c.offsetTop + c.offsetHeight / 2 - py);
+        if (dist < best) { best = dist; rowTop = c.offsetTop; }
+      }
+      const row = others.filter(c => Math.abs(c.offsetTop - rowTop) < 4);
+      let before = row.find(c => c.offsetLeft + c.offsetWidth / 2 > px) || null;
+      if (!before) {
+        const lastInRow = row[row.length - 1];
+        const idx = others.indexOf(lastInRow);
+        before = others[idx + 1] || null;
+      }
+      const cards = handCards();
+      const curNext = cards[cards.indexOf(d.card) + 1] || null;
+      if (before !== curNext) {
+        const old = new Map(others.map(c => [c, [c.offsetLeft, c.offsetTop]]));
+        if (before) hand.insertBefore(d.card, before); else hand.appendChild(d.card);
+        layoutHand();
+        for (const c of others) {
+          const [ox, oy] = old.get(c);
+          const dx = ox - c.offsetLeft, dy = oy - c.offsetTop;
+          if (dx || dy) c.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
+        }
+      }
+    }
+    const tx = e.clientX - d.gx - (hr.left + hand.clientLeft + d.card.offsetLeft);
+    const ty = e.clientY - d.gy - (hr.top + hand.clientTop + d.card.offsetTop);
+    d.card.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px)';
+  }
+
+  /** DOM дахь дарааллыг хадгална. rerender=true бол гарыг дахин зурна. */
+  function commitDrag(rerender) {
+    const d = drag.st;
+    drag.st = null;
+    if (!d || !d.on) return;
+    drag.last = Date.now();
+    $('#hand').classList.remove('sorting');
+    const g = ui.view && ui.view.game;
+    if (!g) return;
+    const shown = handCards().map(c => c.dataset.cid);
+    const full = ui.order || R.sortHand(g.hand, g.trump);
+    const res = shown.slice();
+    // Гараас түр нуугдсан (дарахаар тавьсан) модыг хуучин байранд нь буцаана
+    full.forEach((c, i) => { if (!shown.includes(c) && g.hand.includes(c)) res.splice(Math.min(i, res.length), 0, c); });
+    ui.order = res;
+    saveOrder();
+    if (rerender) renderGame(ui.view, false);
+  }
+
+  function onDragEnd(e) {
+    const d = drag.st;
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.on) { drag.st = null; return; }
+    commitDrag(true);
+  }
+
+  function resetOrder() {
+    ui.order = null;
+    saveOrder();
+    if (ui.view && ui.view.game) renderGame(ui.view, false);
   }
 
   // ------------------------------------------------------------------
@@ -642,11 +765,7 @@
       else if (e.type === 'pickup') { setTimeout(() => S.play('pickup'), t * 80); }
       else if (e.type === 'clear') { setTimeout(() => S.play('clear'), 380); }
       else if (e.type === 'draw' && e.pid === g.you) { setTimeout(() => S.play('draw'), 300); }
-      else if (e.type === 'out') {
-        const name = e.pid === g.you ? 'Та' : playerName(ui.view, e.pid);
-        setTimeout(() => toast(name + ' модоо дуусгаж гарлаа! (' + e.place + '-р байр)', 'ok'), 400);
-      }
-      else if (e.type === 'swap7') { toast(playerName(ui.view, e.pid) + ' голын 7-г сольлоо'); }
+      else if (e.type === 'swap7') { toast(playerName(ui.view, e.pid) + ' хөзрийн 7-г сольлоо'); }
     }
   }
 
@@ -657,11 +776,13 @@
     const v = ui.view;
     if (!v || !v.game) return;
     const g = v.game;
-    const meLost = g.loser === g.you;
-    $('#overTitle').textContent = meLost ? 'Та хожигдлоо 😔' : (g.finished.includes(g.you) ? 'Та хожлоо! 🎉' : 'Тоглолт дууслаа');
-    const rows = g.finished.map((id, i) =>
-      '<li class="' + (id === g.you ? 'me' : '') + '"><b>' + (i + 1) + '</b><span>' + esc(playerName(v, id)) + '</span><em>гарсан</em></li>');
-    if (g.loser) rows.push('<li class="loser' + (g.loser === g.you ? ' me' : '') + '"><b>✕</b><span>' + esc(playerName(v, g.loser)) + '</span><em>хожигдсон</em></li>');
+    const inGame = g.players.some(p => p.id === g.you);
+    $('#overTitle').textContent = g.winner === g.you ? 'Та хожлоо! 🎉' : (inGame ? 'Та хожигдлоо 😔' : 'Тоглолт дууслаа');
+    // Хожсон хүн эхэнд, бусад нь үлдсэн модны тоогоор
+    const others = g.players.filter(p => p.id !== g.winner).sort((a, b) => a.count - b.count);
+    const rows = [];
+    if (g.winner) rows.push('<li class="' + (g.winner === g.you ? 'me' : '') + '"><b>1</b><span>' + esc(playerName(v, g.winner)) + '</span><em>хожсон</em></li>');
+    for (const p of others) rows.push('<li class="loser' + (p.id === g.you ? ' me' : '') + '"><b>✕</b><span>' + esc(playerName(v, p.id)) + '</span><em>' + p.count + ' мод үлдсэн</em></li>');
     $('#overList').innerHTML = rows.join('');
     const host = v.isHost;
     $('#againBtn').hidden = !host;
@@ -726,7 +847,7 @@
       if (err) { toast(err, 'err'); return; }
       sendAction({ type: 'lead', cards: ui.sel.slice() });
     } else {
-      if (!ui.assign.every(Boolean)) { toast('Газрын бүх модыг дарна уу', 'err'); return; }
+      if (!ui.assign.every(Boolean)) { toast('Ширээн дээрх бүх модыг дарна уу', 'err'); return; }
       sendAction({ type: 'beat', cards: ui.assign.slice() });
     }
   }
@@ -796,9 +917,15 @@
     $('#startBtn').addEventListener('click', () => { if (ui.session && ui.session.isHost) { S.unlock(); ui.session.start(); } });
 
     $('#hand').addEventListener('click', e => {
+      if (Date.now() - drag.last < 350) return; // чирсний дараах click-ийг тооцохгүй
       const c = e.target.closest('.card');
       if (c && c.dataset.cid) onHandTap(c.dataset.cid);
     });
+    $('#hand').addEventListener('pointerdown', onDragStart);
+    window.addEventListener('pointermove', onDragMove, { passive: false });
+    window.addEventListener('pointerup', onDragEnd);
+    window.addEventListener('pointercancel', onDragEnd);
+    $('#meBar').addEventListener('click', e => { if (e.target.closest('.sort-btn')) resetOrder(); });
     $('#table').addEventListener('click', e => {
       const col = e.target.closest('.col');
       if (col) onColTap(+col.dataset.col);
