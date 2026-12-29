@@ -78,15 +78,14 @@
     return rankOf(c) + SUIT_SYMBOL[suitOf(c)];
   }
 
-  /** Гарт байгаа модыг эрэмбэлнэ: энгийн өнгө → гол → жокер. */
+  /**
+   * Гарт байгаа модыг хүчээр нь эрэмбэлнэ: хамгийн сул нь эхэнд (зүүн, доор),
+   * хамгийн хүчтэй нь сүүлд (баруун, дээр). Энгийн мод 7→A, дараа нь хөзөр 7→A,
+   * хар хүн, улаан хүн. Ижил үнэтэй мод хамт (хос харагдана).
+   */
   function sortHand(hand, trump) {
-    const order = ['S', 'H', 'C', 'D'].filter(s => s !== trump).concat(trump ? [trump] : []);
-    const key = c => {
-      if (c === BLACK_JOKER) return 1000;
-      if (c === RED_JOKER) return 1001;
-      return order.indexOf(suitOf(c)) * 20 + rankIndex(c);
-    };
-    return hand.slice().sort((a, b) => key(a) - key(b));
+    const suitIdx = c => ['S', 'H', 'C', 'D'].indexOf(suitOf(c));
+    return hand.slice().sort((a, b) => power(a, trump) - power(b, trump) || suitIdx(a) - suitIdx(b));
   }
 
   // ---------- Эхлэх (гаргах) дүрэм ----------

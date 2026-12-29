@@ -381,6 +381,16 @@ test('Ширээ үхэхэд юугаар дарсан нь бүх тоглог
   assert.equal(clr.by, 'b');
 });
 
+test('Гарын мод хүчээр эрэмбэлэгдэнэ: сул нь эхэнд, хүчтэй нь сүүлд', () => {
+  const hand = ['XR', 'AS', '7D', 'KH', '3C', '7H', 'XB', '8D', 'AH'];
+  // Хөзөр ♦: энгийн мод 7→A, дараа нь ♦ мод, хар хүн, улаан хүн
+  assert.deepEqual(R.sortHand(hand, 'D'), ['7H', 'KH', '3C', 'AS', 'AH', '7D', '8D', 'XB', 'XR']);
+  const sorted = R.sortHand(hand, 'D');
+  for (let i = 1; i < sorted.length; i++) {
+    assert.ok(R.power(sorted[i - 1], 'D') <= R.power(sorted[i], 'D'));
+  }
+});
+
 // ---------- Нууцлал ----------
 
 test('Харагдац: зөвхөн өөрийн мод, бусдын модны тоо', () => {
