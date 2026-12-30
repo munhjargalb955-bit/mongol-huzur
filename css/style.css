@@ -367,3 +367,32 @@ body.is-local #roomCard, body.is-local #menuCopyBtn { display: none !important; 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* ================= design-v2: цувралын theme.css-тэй тааруулах ================= */
+.brand h1 { font-size: clamp(30px, 9vw, 42px); }
+/* Нэгдсэн модонд дээд хээ, хуучин буланг ашиглахгүй */
+.card.face::after { display: none; }
+.card .face-pip, .card .face-name, .card .pips { display: none; }
+/* Ширээ: хуучин хоёр хээн зураасын оронд theme-ийн алтан хүрээ */
+.table::before { display: none; }
+.table::after { height: auto; transform: none; }
+.table { margin: 6px 12px; }
+.table-cap { padding: 18px 16px 0; }
+.cols { padding: 12px 14px 20px; }
+.col-hint { bottom: -16px; }
+/* Гар: сэнс, чирэх үед эргэлтгүй */
+#hand .card.dragging { translate: none; rotate: none; }
+.hand .card.maybe { box-shadow: 0 0 0 1.5px rgba(248, 220, 140, .5), 0 8px 14px -6px rgba(0, 0, 0, .6); }
+.hand { border-top-color: rgba(232, 181, 62, .22); padding: 18px 16px 18px; }
+#game.my-turn .hand { background: linear-gradient(180deg, rgba(232, 181, 62, .05), rgba(232, 181, 62, .13)); }
+/* Цонх, өрөө */
+.modal .sheet { background: linear-gradient(180deg, var(--navy-800), var(--navy-900)); }
+.sheet-head h2 { font-family: var(--font-display); font-weight: 700; font-size: 18px; color: var(--gold-l); }
+#overModal .sheet-head { flex-direction: column; justify-content: center; gap: 4px; padding: 22px 16px 12px; text-align: center; }
+#overModal .over-crown { width: 60px; height: 60px; color: var(--gold); }
+#overModal .sheet.is-win .over-crown { width: 78px; height: 78px; }
+#overModal .sheet.is-lose .over-crown { width: 46px; height: 46px; color: #7d8db5; opacity: .75; }
+.over-list li.me { box-shadow: inset 0 0 0 2px rgba(248, 220, 140, .55); }
+.room-card { background: linear-gradient(180deg, rgba(61, 123, 240, .3), rgba(61, 123, 240, .1)); }
+.switch-row input:checked + .switch { background: var(--gold); }
+.topbar-title { font-family: var(--font-display); font-weight: 700; color: var(--gold-l); }
