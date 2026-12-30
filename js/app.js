@@ -747,7 +747,7 @@
   }
 
   function flyGhost(html, from, to, delay, cw, extraCls) {
-    if (!from || !to) return;
+    if (!from || !to || (FX && FX.reduced())) return;
     const w = document.createElement('div');
     w.className = 'flyer ' + (extraCls || '');
     w.innerHTML = html;
