@@ -6,6 +6,7 @@
   const Net = window.HuzurNet;
   const C = window.HuzurCards;
   const S = window.HuzurSound;
+  const FX = window.FX;
 
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
@@ -410,8 +411,8 @@
     const W = t.clientWidth || 340;
     const H = t.clientHeight || 260;
     const maxStack = Math.max(...cols.map(c => c.length)) + extra;
-    let cw = Math.min(78, (W - 12 - (k - 1) * 10) / k);
-    const hFit = (H - 34) / (1.4 + (maxStack - 1) * 0.36);
+    let cw = Math.min(78, (W - 30 - (k - 1) * 10) / k);
+    const hFit = (H - 50) / (1.4 + (maxStack - 1) * 0.36);
     cw = Math.max(36, Math.min(cw, hFit));
     t.style.setProperty('--tcw', cw.toFixed(1) + 'px');
   }
@@ -622,6 +623,7 @@
         el.insertBefore(br, c);
       }
     });
+    if (FX) FX.fan(el);
   }
 
   // ------------------------------------------------------------------
@@ -732,14 +734,20 @@
     if (!isFinite(s) || s <= 0) s = 1;
     s = Math.max(0.25, Math.min(1.6, s));
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(s - 1) < 0.02) return;
-    el.animate([
-      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + s + ')', transformOrigin: '0 0', opacity: fade ? 0.2 : 1 },
-      { transform: 'translate(0,0) scale(1)', transformOrigin: '0 0', opacity: 1 },
-    ], { duration: 430, delay: delay || 0, easing: 'cubic-bezier(.2,.75,.25,1)', fill: 'backwards' });
+    if (!window.anime || document.hidden) return;
+    el.style.transformOrigin = '0 0';
+    el.style.willChange = 'transform, opacity';
+    const done = () => { el.style.transform = ''; el.style.opacity = ''; el.style.transformOrigin = ''; el.style.willChange = ''; };
+    window.anime({
+      targets: el, duration: 320, delay: delay || 0, easing: 'easeOutCubic',
+      translateX: [dx, 0], translateY: [dy, 0], scale: [s, 1], opacity: [fade ? 0.2 : 1, 1],
+      complete: done,
+    });
+    setTimeout(done, 320 + (delay || 0) + 150);
   }
 
   function flyGhost(html, from, to, delay, cw, extraCls) {
-    if (!from || !to) return;
+    if (!from || !to || (FX && FX.reduced())) return;
     const w = document.createElement('div');
     w.className = 'flyer ' + (extraCls || '');
     w.innerHTML = html;
@@ -748,13 +756,14 @@
     document.body.appendChild(w);
     const dx = to.left + to.width / 2 - (from.left + from.width / 2);
     const dy = to.top + to.height / 2 - (from.top + from.height / 2);
-    const rot = (Math.random() * 40 - 20).toFixed(0);
-    const a = w.animate([
-      { transform: 'none', opacity: 1 },
-      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.32) rotate(' + rot + 'deg)', opacity: 0.15 },
-    ], { duration: 560, delay: delay || 0, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'both' });
-    a.onfinish = () => w.remove();
-    setTimeout(() => w.remove(), 1500 + (delay || 0));
+    const rot = Math.round(Math.random() * 40 - 20);
+    if (!window.anime || document.hidden) { w.remove(); return; }
+    window.anime({
+      targets: w, duration: 340, delay: delay || 0, easing: 'easeInOutCubic',
+      translateX: dx, translateY: dy, scale: 0.32, rotate: rot, opacity: 0.15,
+      complete: () => w.remove(),
+    });
+    setTimeout(() => w.remove(), 900 + (delay || 0));
   }
 
   function animate(before, g, isNewSeq, isDeal) {
@@ -769,7 +778,7 @@
       const ev = (g.events || []).find(e => (e.type === 'lead' || e.type === 'beat') && e.cards.includes(id));
       if (ev && ev.pid !== g.you) { animateFrom(el, rectOf('#opponents [data-pid="' + ev.pid + '"] .fan'), 0, true); return; }
       if (el.closest('#hand')) {
-        animateFrom(el, deckR, isDeal ? dealIdx++ * 70 : 0, true);
+        animateFrom(el, deckR, isDeal ? Math.min(dealIdx++ * 40, 240) : 0, true);
       } else if (el.closest('#trumpCardSlot') && isDeal) {
         animateFrom(el, deckR, 300, true);
       }
@@ -779,7 +788,7 @@
       // Өрсөлдөгчид рүү тараах
       const backHtml = C.back();
       $$('#opponents .opp').forEach((o, i) => {
-        for (let k = 0; k < 3; k++) flyGhost(backHtml, deckR, rectOf(o.querySelector('.fan')), i * 90 + k * 110, 40, 'rev');
+        for (let k = 0; k < 3; k++) flyGhost(backHtml, deckR, rectOf(o.querySelector('.fan')), i * 50 + k * 60, 40, 'rev');
       });
     }
   }
@@ -804,7 +813,7 @@
     for (const e of evs) {
       if (e.type === 'draw' && e.pid !== g.you) {
         const to = rectOf('#opponents [data-pid="' + e.pid + '"] .fan');
-        for (let k = 0; k < Math.min(e.count, 3); k++) flyGhost(C.back(), deckR, to, 250 + k * 90, 40, 'rev');
+        for (let k = 0; k < Math.min(e.count, 3); k++) flyGhost(C.back(), deckR, to, 200 + k * 60, 40, 'rev');
       }
     }
     // Дуу
@@ -829,7 +838,7 @@
     if (!v || !v.game) return;
     const g = v.game;
     const inGame = g.players.some(p => p.id === g.you);
-    $('#overTitle').textContent = g.winner === g.you ? 'Та хожлоо! 🎉' : (inGame ? 'Та хожигдлоо 😔' : 'Тоглолт дууслаа');
+    $('#overTitle').textContent = g.winner === g.you ? 'Та хожлоо!' : (inGame ? 'Та хожигдлоо' : 'Тоглолт дууслаа');
     // Хожсон хүн эхэнд, бусад нь үлдсэн модны тоогоор
     const others = g.players.filter(p => p.id !== g.winner).sort((a, b) => a.count - b.count);
     const rows = [];
@@ -841,6 +850,7 @@
     const waiting = v.players.filter(p => !g.players.some(q => q.id === p.id)).map(p => p.name);
     $('#overHint').textContent = (host ? '' : 'Эзэн «Дахин тоглох» дарахыг хүлээж байна… ') +
       (waiting.length ? 'Дараагийн тоглолтод нэгдэнэ: ' + waiting.join(', ') : '');
+    if ($('#overModal').hidden) FX.result($('#overModal .sheet'), g.winner === g.you);
     openModal('#overModal');
   }
 
