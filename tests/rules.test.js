@@ -414,7 +414,7 @@ test('Ботуудаар 400 бүтэн тоглолт: дүрэм зөрчих�
   let swaps = 0;
   for (let seed = 1; seed <= 400; seed++) {
     const rnd = R.mulberry32(seed * 7919);
-    const n = 2 + Math.floor(rnd() * 4);
+    const n = 2 + Math.floor(rnd() * 6); // 2-7 тоглогч
     const hs = rnd() < 0.5 ? 5 : 7;
     const s = R.newGame({ players: Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i })), handSize: hs, swap7: rnd() < 0.5, seed });
     let moves = 0;
@@ -436,4 +436,18 @@ test('Ботуудаар 400 бүтэн тоглолт: дүрэм зөрчих�
     assert.equal(s.loser, n === 2 ? s.players.find(p => p.id !== s.winner).id : null);
   }
   assert.ok(swaps > 0, 'голын 7 солих тохиолдол гарсан');
+});
+
+test('6-7 тоглогч: 42 мод хүрэлцэхийн тулд 5 модоор тараана', () => {
+  assert.equal(R.MAX_PLAYERS, 7);
+  assert.equal(R.maxHandSize(5), 7);
+  assert.equal(R.maxHandSize(6), 5);
+  assert.equal(R.maxHandSize(7), 5);
+  for (const n of [6, 7]) {
+    const s = R.newGame({ players: Array.from({ length: n }, (_, i) => ({ id: 'p' + i, name: 'P' + i })), handSize: 7, seed: 5 });
+    assert.equal(s.handSize, 5);
+    for (const pl of s.players) assert.equal(pl.hand.length, 5);
+    assert.equal(R.totalCards(s), 42);
+  }
+  assert.throws(() => R.newGame({ players: Array.from({ length: 8 }, (_, i) => ({ id: 'p' + i, name: 'P' + i })) }));
 });

@@ -21,7 +21,7 @@
   const LEAD_SIZES = [1, 3, 5];
   const HAND_SIZES = [5, 7];
   const MIN_PLAYERS = 2;
-  const MAX_PLAYERS = 5;
+  const MAX_PLAYERS = 7;
   const LOG_KEEP = 60;
 
   // ---------- Мод ----------
@@ -31,6 +31,12 @@
     for (const s of SUITS) for (const r of RANKS) deck.push(r + s);
     deck.push(RED_JOKER, BLACK_JOKER);
     return deck; // 4 * 10 + 2 = 42
+  }
+
+  /** n тоглогчид тараах боломжтой хамгийн их модны тоо (42 модноос + 1 хөзөр). 6-7 хүнтэй бол 5. */
+  function maxHandSize(n) {
+    const fit = HAND_SIZES.filter(h => h * n + 1 <= 42);
+    return fit.length ? fit[fit.length - 1] : HAND_SIZES[0];
   }
 
   function isJoker(c) { return c === RED_JOKER || c === BLACK_JOKER; }
@@ -236,9 +242,10 @@
    */
   function newGame(opts) {
     const players = opts.players || [];
-    if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('2-5 тоглогч хэрэгтэй');
-    const handSize = opts.handSize == null ? 7 : opts.handSize;
-    if (!HAND_SIZES.includes(handSize)) throw new Error('Модны тоо 5 эсвэл 7 байна');
+    if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('2-7 тоглогч хэрэгтэй');
+    const want = opts.handSize == null ? 7 : opts.handSize;
+    if (!HAND_SIZES.includes(want)) throw new Error('Модны тоо 5 эсвэл 7 байна');
+    const handSize = Math.min(want, maxHandSize(players.length)); // 6-7 хүнтэй бол 5 мод
     const rnd = opts.seed == null ? Math.random : mulberry32(opts.seed);
     const deck = shuffle(createDeck(), rnd);
     const ps = players.map(p => ({ id: String(p.id), name: String(p.name), hand: [], out: false }));
@@ -503,7 +510,7 @@
   }
 
   return {
-    SUITS, RANKS, RED_JOKER, BLACK_JOKER, SUIT_SYMBOL, LEAD_SIZES, HAND_SIZES, MIN_PLAYERS, MAX_PLAYERS,
+    SUITS, RANKS, RED_JOKER, BLACK_JOKER, SUIT_SYMBOL, LEAD_SIZES, HAND_SIZES, MIN_PLAYERS, MAX_PLAYERS, maxHandSize,
     createDeck, isJoker, suitOf, rankOf, rankIndex, isRed, isValidCard, trumpFromCard, isTrump,
     canBeat, power, cardLabel, sortHand, pairCount, maxLeadSize, leadError, canExtendLead,
     matchBeat, findBeat, mulberry32, shuffle,

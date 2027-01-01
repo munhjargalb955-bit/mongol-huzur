@@ -396,3 +396,19 @@ body.is-local #roomCard, body.is-local #menuCopyBtn { display: none !important; 
 .room-card { background: linear-gradient(180deg, rgba(61, 123, 240, .3), rgba(61, 123, 240, .1)); }
 .switch-row input:checked + .switch { background: var(--gold); }
 .topbar-title { font-family: var(--font-display); font-weight: 700; color: var(--gold-l); }
+
+/* 6-7 тоглогч: өрсөлдөгчид 2 эгнээнд */
+.opponents.many { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 5px; }
+.opponents.many .opp { padding: 3px 4px 4px; }
+.opponents.many .fan { height: 26px; }
+.opponents.many .card.mini { --cw: 17px; }
+.opponents.many .ocount { min-width: 22px; height: 22px; font-size: 13px; top: 3px; right: 4px; }
+.opponents.many .oname { font-size: 12px; margin-top: 0; }
+
+/* Үзэгч: тоглогчдын нээлттэй мод, лобби дахь үзэгч */
+.spec-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: 3px; max-width: 100%; }
+.spec-hand b { font-size: 10px; line-height: 1; font-weight: 800; padding: 2px 3px; border-radius: 3px; background: #f6f1e4; color: #1d2433; box-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+.spec-hand b.red { color: #b3261e; }
+.opp.watchable { cursor: pointer; }
+#lobbyPlayers li.watch { opacity: .85; }
+#handSizeSeg button:disabled { opacity: .4; cursor: not-allowed; }

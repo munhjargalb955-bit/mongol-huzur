@@ -37,6 +37,7 @@
   const STUCK_TEXT ='Өрөөний эзэнтэй холбогдож чадахгүй байна. Дахин оролдож байна…\n\n' +
     'Өрөө нээсэн хүний тоглоомын цонх нээлттэй байх ёстой (утсаар өөр апп руу шилжвэл холболт зогсдог). ' +
     'Өөр өөр сүлжээнд байвал нэг Wi-Fi-д холбогдоод үзээрэй.';
+  const MAX_WATCHERS = 12;
   const NET_ERRORS = ['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'];
 
   // =====================================================================
@@ -52,8 +53,10 @@
       this.conns = new Map();
       this.botTimer = null;
       this.closed = false;
+      this.watchers = [];
       if (opts.restore) {
         Object.assign(this, opts.restore);
+        this.watchers = [];
         this.restored = true;
         for (const p of this.players) if (!p.isHost && !p.isBot) p.online = false;
       } else {
@@ -143,11 +146,46 @@
       return null;
     }
 
+    watcherByConn(conn) {
+      for (const w of this.watchers) if (this.conns.get(w.id) === conn) return w;
+      return null;
+    }
+
+    /** Үзэгчийн мессеж: ping, гарах, өөр тоглогчийг харах. */
+    onWatcherMsg(w, msg) {
+      w.lastSeen = Date.now();
+      if (msg.t === 'ping') this.send(this.conns.get(w.id), { t: 'pong' });
+      else if (msg.t === 'leave') this.dropWatcher(w);
+      else if (msg.t === 'follow') {
+        w.follow = String(msg.pid || '');
+        const c = this.conns.get(w.id);
+        if (c) this.send(c, { t: 'state', view: this.watchView(w) });
+      }
+    }
+
+    dropWatcher(w) {
+      const c = this.conns.get(w.id);
+      this.conns.delete(w.id);
+      if (c) { c._replaced = true; setTimeout(() => { try { c.close(); } catch (e) { /* */ } }, 300); }
+      this.watchers = this.watchers.filter(q => q !== w);
+      this.changed();
+    }
+
+    /** Лобби дээр сул суудал гарвал хүлээж буй үзэгчдийг дарааллаар нь суулгана. */
+    seatWatchers(force) {
+      if (!force && this.phase !== 'lobby') return;
+      while (this.watchers.length && this.players.length < R.MAX_PLAYERS) {
+        const w = this.watchers.shift();
+        if (!this.conns.get(w.id)) continue;
+        this.players.push({ id: w.id, token: w.token, name: w.name, isBot: false, isHost: false, online: true, lastSeen: Date.now() });
+      }
+    }
+
     onMsg(conn, msg) {
       if (!msg || typeof msg !== 'object' || this.closed) return;
       if (msg.t === 'hello') return this.onHello(conn, msg);
       const p = this.playerByConn(conn);
-      if (!p) return;
+      if (!p) { const w = this.watcherByConn(conn); if (w) this.onWatcherMsg(w, msg); return; }
       p.lastSeen = Date.now();
       if (msg.t === 'ping') this.send(conn, { t: 'pong' });
       else if (msg.t === 'action') this.act(p.id, msg.action);
@@ -168,9 +206,25 @@
         if (this.phase === 'lobby') p.name = this.uniqueName(name, p);
         if (this.game) this.gameLog(p.name + ' дахин холбогдлоо');
       } else {
-        // Тоглолт явагдаж байхад шинэ хүн орохгүй; дууссаны дараа дараагийн тоглолтод орж болно
-        if (this.phase === 'playing') return this.reject(conn, 'started');
-        if (this.players.length >= R.MAX_PLAYERS) return this.reject(conn, 'full');
+        // Тоглолт явагдаж байхад эсвэл суудал дүүрсэн үед шинэ хүн үзэгчээр орно
+        let w = token ? this.watchers.find(q => q.token === token) : null;
+        if (w || this.phase === 'playing' || this.players.length >= R.MAX_PLAYERS) {
+          // Тоглолт эхэлсэн эсвэл суудал дүүрсэн: үзэгчээр орно
+          if (w) {
+            const old = this.conns.get(w.id);
+            if (old && old !== conn) { old._replaced = true; try { old.close(); } catch (e) { /* */ } }
+          } else {
+            if (this.watchers.length >= MAX_WATCHERS) return this.reject(conn, 'full');
+            w = { id: 'p' + this.nextId++, token, name: this.uniqueName(name), follow: null };
+            this.watchers.push(w);
+          }
+          w.lastSeen = Date.now();
+          this.conns.set(w.id, conn);
+          this.send(conn, { t: 'welcome', id: w.id, code: this.code, spectator: true });
+          this.seatWatchers();
+          this.changed();
+          return;
+        }
         p = { id: 'p' + this.nextId++, token, name: this.uniqueName(name), isBot: false, isHost: false, online: true, lastSeen: Date.now() };
         this.players.push(p);
         this.conns.set(p.id, conn);
@@ -186,17 +240,23 @@
 
     uniqueName(name, self) {
       let n = name, i = 2;
-      while (this.players.some(q => q !== self && q.name === n)) n = name.slice(0, 11) + ' ' + i++;
+      const taken = q => q !== self && q.name === n;
+      while (this.players.some(taken) || this.watchers.some(taken)) n = name.slice(0, 11) + ' ' + i++;
       return n;
     }
 
     onClose(conn) {
       if (conn._replaced || this.closed) return;
       const p = this.playerByConn(conn);
-      if (!p) return;
+      if (!p) {
+        const w = this.watcherByConn(conn);
+        if (w) { this.conns.delete(w.id); this.watchers = this.watchers.filter(q => q !== w); this.changed(); }
+        return;
+      }
       this.conns.delete(p.id);
       if (this.phase === 'lobby') {
         this.players = this.players.filter(q => q !== p);
+        this.seatWatchers();
       } else {
         p.online = false;
         if (this.game) this.gameLog(p.name + ' холболт тасарлаа');
@@ -211,7 +271,7 @@
       if (pr && !this.closed && !pr.destroyed && pr.disconnected) {
         try { pr.reconnect(); } catch (e) { /* */ }
       }
-      for (const p of this.players) {
+      for (const p of this.players.concat(this.watchers)) {
         const c = this.conns.get(p.id);
         if (c && p.lastSeen && now - p.lastSeen > TIMEOUT_MS) {
           try { c.close(); } catch (e) { /* */ }
@@ -231,6 +291,7 @@
       if (c) { c._replaced = true; setTimeout(() => { try { c.close(); } catch (e) { /* */ } }, 300); }
       if (this.phase === 'lobby') {
         this.players = this.players.filter(q => q !== p);
+        this.seatWatchers();
       } else {
         p.online = false;
         if (!p.isBot) { p.isBot = true; p.botReplaced = true; }
@@ -260,6 +321,8 @@
 
     sendAction(action) { this.act(this.myId, action); }
 
+    follow() { /* эзэн үзэгч байдаггүй */ }
+
     // ---------- Эзний удирдлага ----------
     setOption(key, value) {
       if (this.phase !== 'lobby') return;
@@ -282,6 +345,7 @@
       if (!p || p.isHost) return;
       if (!p.isBot) { const c = this.conns.get(id); if (c) this.reject(c, 'kicked'); this.conns.delete(id); }
       this.players = this.players.filter(q => q !== p);
+      this.seatWatchers();
       this.changed();
     }
 
@@ -308,6 +372,7 @@
       for (const p of this.players) if (p.botReplaced) { p.isBot = false; p.botReplaced = false; }
       this.phase = 'lobby';
       this.game = null;
+      this.seatWatchers();
       this.changed();
     }
 
@@ -315,6 +380,7 @@
       // Тасарсан хүмүүсийг хасаж, бусдаараа дахин эхэлнэ
       this.players = this.players.filter(p => p.isHost || p.isBot || p.online || p.botReplaced);
       for (const p of this.players) if (p.botReplaced && p.online) { p.isBot = false; p.botReplaced = false; }
+      this.seatWatchers(true);
       if (this.players.length < R.MIN_PLAYERS) { this.phase = 'lobby'; this.game = null; this.changed(); return; }
       this.start();
     }
@@ -331,11 +397,31 @@
           online: !!(q.isHost || (q.isBot && !q.botReplaced) || q.online),
           botReplaced: !!q.botReplaced,
         })),
+        watchers: this.watchers.map(w => ({ id: w.id, name: w.name })),
         you: p.id,
         isHost: !!p.isHost,
         gameNo: this.gameNo || 0,
         game: this.game && R.getPlayer(this.game, p.id) ? R.viewFor(this.game, p.id) : null,
       };
+    }
+
+    /** Үзэгчийн харагдац: сонгосон тоглогчийн байрнаас, бүх тоглогчийн мод нээлттэй. */
+    watchView(w) {
+      const v = this.roomView({ id: w.id, isHost: false });
+      v.spectator = true;
+      v.game = null;
+      const g = this.game;
+      if (g) {
+        const ids = g.players.map(q => q.id);
+        const live = g.players.filter(q => q.hand && q.hand.length).map(q => q.id);
+        const follow = ids.includes(w.follow) ? w.follow : live[0] || ids[0];
+        const gv = R.viewFor(g, follow);
+        gv.spectator = true;
+        gv.hands = {};
+        for (const id of ids) gv.hands[id] = ((g.players.find(q => q.id === id) || {}).hand || []).slice();
+        v.game = gv;
+      }
+      return v;
     }
 
     changed() {
@@ -347,6 +433,10 @@
           const c = this.conns.get(p.id);
           if (c) this.send(c, { t: 'state', view: this.roomView(p) });
         }
+      }
+      for (const w of this.watchers) {
+        const c = this.conns.get(w.id);
+        if (c) this.send(c, { t: 'state', view: this.watchView(w) });
       }
       this.scheduleBots();
     }
@@ -513,7 +603,7 @@
         case 'state': this.h.onView(msg.view); break;
         case 'error': this.h.onError(msg.msg); break;
         case 'reject':
-          this.h.onFatal(msg.reason === 'full' ? 'Өрөө дүүрсэн байна (5 тоглогч).' :
+          this.h.onFatal(msg.reason === 'full' ? 'Өрөө дүүрсэн байна: тоглогч, үзэгчийн суудал бүгд эзэлсэн.' :
             msg.reason === 'kicked' ? 'Эзэн таныг өрөөнөөс хаслаа.' : 'Энэ өрөөнд тоглолт аль хэдийн эхэлсэн байна.');
           this.leave(true);
           break;
@@ -559,6 +649,9 @@
     sendAction(action) {
       if (!this.send({ t: 'action', action })) this.h.onError('Холболт тасарсан байна. Түр хүлээнэ үү.');
     }
+
+    /** Үзэгч: өөр тоглогчийн байрнаас харах. */
+    follow(pid) { this.send({ t: 'follow', pid }); }
 
     leave(silent) {
       if (!silent) this.send({ t: 'leave' });

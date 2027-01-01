@@ -239,7 +239,7 @@
     $('#lobbyTitle').textContent = v.local ? 'Боттой тоглох' : 'Өрөө ' + v.room;
     $('#roomCode').textContent = v.room || '';
     $('#roomCard').hidden = !!v.local;
-    $('#playerCount').textContent = v.players.length + '/5';
+    $('#playerCount').textContent = v.players.length + '/' + R.MAX_PLAYERS;
     $('#lobbyPlayers').innerHTML = v.players.map(p => {
       const tags = [];
       if (p.isHost && !v.local) tags.push('<span class="tag gold">Эзэн</span>');
@@ -248,18 +248,27 @@
       const rm = v.isHost && p.isBot ? '<button class="icon-btn tiny rm-player" data-pid="' + p.id + '" aria-label="Хасах">✕</button>' : '';
       return '<li><span class="avatar' + (p.isBot ? ' bot' : '') + '">' + (p.isBot ? '🤖' : esc(p.name.slice(0, 1).toUpperCase())) + '</span>' +
         '<span class="pname">' + esc(p.name) + '</span>' + tags.join('') + rm + '</li>';
-    }).join('');
-    $$('#handSizeSeg button').forEach(b => b.classList.toggle('on', +b.dataset.hs === v.options.handSize));
+    }).join('') + (v.watchers || []).map(w => '<li class="watch"><span class="avatar">' + esc(w.name.slice(0, 1).toUpperCase()) + '</span>' +
+      '<span class="pname">' + esc(w.name) + '</span><span class="tag">Үзэгч</span>' + (w.id === v.you ? '<span class="tag me">Та</span>' : '') + '</li>').join('');
+    // 6-7 хүнтэй бол 42 мод хүрэлцэхгүй тул 7 модоор тарааж болохгүй
+    const maxHs = R.maxHandSize(Math.max(v.players.length, R.MIN_PLAYERS));
+    const hs = Math.min(v.options.handSize, maxHs);
+    $$('#handSizeSeg button').forEach(b => {
+      b.classList.toggle('on', +b.dataset.hs === hs);
+      b.disabled = +b.dataset.hs > maxHs;
+      b.title = b.disabled ? '6-7 тоглогчтой бол 5 модоор тараана' : '';
+    });
     $('#swap7Toggle').checked = !!v.options.swap7;
-    $('#addBotBtn').disabled = v.players.length >= 5;
+    $('#addBotBtn').disabled = v.players.length >= R.MAX_PLAYERS;
     const enough = v.players.length >= 2;
     $('#startBtn').disabled = !enough || v.phase !== 'lobby';
     $('#startBtn').textContent = enough ? 'Эхлүүлэх (' + v.players.length + ' тоглогч)' : 'Эхлүүлэх';
     if (v.isHost) {
-      $('#lobbyHint').textContent = enough ? (v.local ? '' : 'Дахиад найзаа урьж болно (5 хүртэл).') :
+      $('#lobbyHint').textContent = enough ? (v.local ? '' : 'Дахиад найзаа урьж болно (' + R.MAX_PLAYERS + ' хүртэл).') :
         (v.local ? 'Бот нэмнэ үү.' : 'Найзууддаа кодоо эсвэл линкээ илгээгээрэй. Илгээсний дараа энэ хуудас руугаа буцаж ирээрэй: та энд байхад л найзууд нэгдэж чадна. Эсвэл бот нэмж болно.');
     } else {
-      $('#lobbyHint').textContent = v.phase === 'over' ? 'Өмнөх тоглолт дууслаа. Эзэн дахин эхлүүлэхэд та нэгдэнэ…' :
+      $('#lobbyHint').textContent = v.spectator ? 'Суудал дүүрсэн тул та үзэгчээр орлоо. Суудал сулрахад автоматаар суулгана.' :
+        v.phase === 'over' ? 'Өмнөх тоглолт дууслаа. Эзэн дахин эхлүүлэхэд та нэгдэнэ…' :
         'Эзэн тоглолтыг эхлүүлэхийг хүлээж байна…';
     }
   }
@@ -291,7 +300,15 @@
     ui.assign = ui.assign.map(c => (c && g.hand.includes(c) ? c : null));
   }
 
-  function isMyTurn(g) { return g.phase === 'playing' && g.turn === g.you; }
+  function isMyTurn(g) { return !g.spectator && g.phase === 'playing' && g.turn === g.you; }
+
+  /** Үзэгчид харагдах нээлттэй мод (жижиг бичгээр). */
+  function specHand(cards, trump) {
+    return '<div class="spec-hand">' + R.sortHand(cards, trump).map(c => {
+      const red = c === 'XR' || /[HD]$/.test(c);
+      return '<b class="' + (red ? 'red' : '') + '">' + esc(R.cardLabel(c)) + '</b>';
+    }).join('') + '</div>';
+  }
 
   function capture() {
     const m = new Map();
@@ -324,7 +341,9 @@
 
     // --- Өрсөлдөгчид ---
     const opps = seatOrder(g).slice(1);
+    const spec = !!g.spectator;
     $('#opponents').style.setProperty('--n', opps.length);
+    $('#opponents').classList.toggle('many', opps.length >= 5);
     $('#opponents').innerHTML = opps.map(p => {
       const info = vp(p.id);
       const turn = g.turn === p.id;
@@ -341,10 +360,11 @@
       else if (info.online === false) tag = '<span class="otag warn">Тасарсан</span>' +
         (v.isHost && g.phase === 'playing' && !info.isBot ? '<button class="mini-btn bot-replace" data-pid="' + p.id + '">Бот оруулах</button>' : '');
       else if (turn) tag = '<span class="otag turn">' + (g.mode === 'beat' ? 'Дарна' : 'Гарна') + '</span>';
-      return '<div class="' + cls + '" data-pid="' + p.id + '">' +
+      const open = spec && g.hands && (g.hands[p.id] || []).length ? specHand(g.hands[p.id], g.trump) : '';
+      return '<div class="' + cls + (spec ? ' watchable' : '') + '" data-pid="' + p.id + '"' + (spec ? ' title="Энэ тоглогчийн байрнаас харах"' : '') + '>' +
         '<div class="fan">' + fan + '</div>' +
         '<div class="ocount">' + p.count + '</div>' +
-        '<div class="oname">' + (info.isBot ? '🤖 ' : '') + esc(p.name) + '</div>' + tag + '</div>';
+        '<div class="oname">' + (info.isBot ? '🤖 ' : '') + esc(p.name) + '</div>' + tag + open + '</div>';
     }).join('');
 
     // --- Багц, гол ---
@@ -374,7 +394,8 @@
     let meTag = '';
     if (g.phase === 'over' && meP) meTag = g.winner === g.you ? '<span class="otag good">Хожлоо</span>' : '<span class="otag bad">Хожигдлоо</span>';
     else if (mine) meTag = '<span class="otag turn">Таны ээлж</span>';
-    $('#meBar').innerHTML = '<span class="me-name">' + esc(meP ? meP.name : '') + '</span>' +
+    else if (spec && g.phase === 'playing' && g.turn === g.you) meTag = '<span class="otag turn">Ээлж</span>';
+    $('#meBar').innerHTML = '<span class="me-name">' + esc(meP ? meP.name : '') + (spec ? ' <small>(үзэж буй)</small>' : '') + '</span>' +
       '<span class="me-count">' + g.hand.length + ' мод</span>' + meTag +
       (ui.order && ui.orderKey === (v.room || 'local') + ':' + v.gameNo && g.hand.length > 1 ? '<button class="mini-btn sort-btn" title="Модыг автоматаар эрэмбэлэх">⇅ Эрэмбэлэх</button>' : '');
     $('#game').classList.toggle('my-turn', mine);
@@ -478,7 +499,7 @@
     const st = $('#status');
     let main = '', sub = '', cls = '';
     if (g.phase === 'over') {
-      main = g.winner === g.you ? 'Та хожлоо!' : (g.winner ? playerName(v, g.winner) + ' хожлоо' : 'Тоглолт дууслаа');
+      main = g.winner === g.you && !g.spectator ? 'Та хожлоо!' : (g.winner ? playerName(v, g.winner) + ' хожлоо' : 'Тоглолт дууслаа');
       cls = 'over';
       sub = '<button class="mini-btn show-over">Үр дүн</button>';
     } else if (g.mode === 'lead') {
@@ -510,6 +531,7 @@
         sub = prev + ' тавьсан ' + g.table.k + ' мод';
       }
     }
+    if (g.spectator) { sub = 'Та үзэгч: ' + esc(playerName(v, g.you)) + '-ийн байрнаас харж байна. Өөр тоглогч дээр дарж сольж болно.'; cls = ''; }
     const last = g.log.length ? g.log[g.log.length - 1] : '';
     st.className = 'status ' + cls;
     st.innerHTML = '<div class="st-main">' + esc(main) + '</div>' +
@@ -867,6 +889,7 @@
     const v = ui.view;
     if (!v || !v.game) return;
     const g = v.game;
+    if (g.spectator) { toast('Та үзэгч: тоглохгүй'); return; }
     if (!isMyTurn(g)) { toast(g.phase === 'playing' ? 'Таны ээлж биш байна' : 'Тоглолт дууссан'); return; }
     if (g.mode === 'lead') {
       const i = ui.sel.indexOf(cid);
@@ -997,7 +1020,9 @@
     $('#swapBtn').addEventListener('click', () => sendAction({ type: 'swap7' }));
     $('#opponents').addEventListener('click', e => {
       const b = e.target.closest('.bot-replace');
-      if (b && ui.session && ui.session.isHost) ui.session.replaceWithBot(b.dataset.pid);
+      if (b && ui.session && ui.session.isHost) { ui.session.replaceWithBot(b.dataset.pid); return; }
+      const o = e.target.closest('.opp.watchable');
+      if (o && ui.session && ui.session.follow) ui.session.follow(o.dataset.pid);
     });
     $('#status').addEventListener('click', e => { if (e.target.closest('.show-over')) { ui.overHidden = false; showOver(); } });
 
