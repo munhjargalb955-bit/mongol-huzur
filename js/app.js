@@ -239,35 +239,50 @@
     $('#lobbyTitle').textContent = v.local ? 'Боттой тоглох' : 'Өрөө ' + v.room;
     $('#roomCode').textContent = v.room || '';
     $('#roomCard').hidden = !!v.local;
-    $('#playerCount').textContent = v.players.length + '/' + R.MAX_PLAYERS;
+    const seats = v.seats || R.MAX_PLAYERS;
+    $('#playerCount').textContent = v.players.length + '/' + seats;
+    $('#seatStep').innerHTML = v.isHost && !v.local
+      ? '<button class="icon-btn tiny" data-seats="-1" aria-label="Тоглогчийн суудал хасах"' + (seats <= R.MIN_PLAYERS ? ' disabled' : '') + '>−</button>' +
+        '<button class="icon-btn tiny" data-seats="1" aria-label="Тоглогчийн суудал нэмэх"' + (seats >= R.MAX_PLAYERS ? ' disabled' : '') + '>+</button>'
+      : '';
     $('#lobbyPlayers').innerHTML = v.players.map(p => {
       const tags = [];
       if (p.isHost && !v.local) tags.push('<span class="tag gold">Эзэн</span>');
       if (p.isBot) tags.push('<span class="tag">Бот</span>');
       if (p.id === v.you) tags.push('<span class="tag me">Та</span>');
-      const rm = v.isHost && p.isBot ? '<button class="icon-btn tiny rm-player" data-pid="' + p.id + '" aria-label="Хасах">✕</button>' : '';
+      const mv = v.isHost && !p.isBot && !p.isHost ? '<button class="btn ghost small seat-mv" data-towatch="' + p.id + '">Үзэгч</button>' : '';
+      const rm = v.isHost && !p.isHost ? '<button class="icon-btn tiny rm-player" data-pid="' + p.id + '" aria-label="Хасах">✕</button>' : '';
       return '<li><span class="avatar' + (p.isBot ? ' bot' : '') + '">' + (p.isBot ? '🤖' : esc(p.name.slice(0, 1).toUpperCase())) + '</span>' +
-        '<span class="pname">' + esc(p.name) + '</span>' + tags.join('') + rm + '</li>';
-    }).join('') + (v.watchers || []).map(w => '<li class="watch"><span class="avatar">' + esc(w.name.slice(0, 1).toUpperCase()) + '</span>' +
-      '<span class="pname">' + esc(w.name) + '</span><span class="tag">Үзэгч</span>' + (w.id === v.you ? '<span class="tag me">Та</span>' : '') + '</li>').join('');
-    // 6-7 хүнтэй бол 42 мод хүрэлцэхгүй тул 7 модоор тарааж болохгүй
+        '<span class="pname">' + esc(p.name) + '</span>' + tags.join('') + mv + rm + '</li>';
+    }).join('') + Array.from({ length: Math.max(0, seats - v.players.length) }, () =>
+      '<li class="empty-seat"><span class="avatar">·</span><span class="pname">Хоосон суудал</span></li>').join('');
+    const ws = v.watchers || [];
+    $('#lobbyWatchers').hidden = !!v.local;
+    $('#watchCount').textContent = ws.length ? String(ws.length) : '';
+    $('#watchList').innerHTML = ws.length ? ws.map(w => '<li class="watch"><span class="avatar">' + esc(w.name.slice(0, 1).toUpperCase()) + '</span>' +
+      '<span class="pname">' + esc(w.name) + '</span><span class="tag">Үзэгч</span>' + (w.id === v.you ? '<span class="tag me">Та</span>' : '') +
+      (v.isHost ? '<button class="btn ghost small seat-mv" data-toplay="' + w.id + '">Тоглуулах</button>' : '') + '</li>').join('')
+      : '<li class="empty-seat"><span class="pname">Үзэгч алга. Суудал дүүрсэн эсвэл тоглолт эхэлсэн үед орсон хүн энд сууна' + (v.isHost ? ', та тоглогчийг энд шилжүүлж болно' : '') + '.</span></li>';
+    // 6-8 хүнтэй бол 42 мод хүрэлцэхгүй тул 7 модоор тарааж болохгүй
     const maxHs = R.maxHandSize(Math.max(v.players.length, R.MIN_PLAYERS));
     const hs = Math.min(v.options.handSize, maxHs);
     $$('#handSizeSeg button').forEach(b => {
       b.classList.toggle('on', +b.dataset.hs === hs);
       b.disabled = +b.dataset.hs > maxHs;
-      b.title = b.disabled ? '6-7 тоглогчтой бол 5 модоор тараана' : '';
+      b.title = b.disabled ? '6-8 тоглогчтой бол 5 модоор тараана' : '';
     });
     $('#swap7Toggle').checked = !!v.options.swap7;
-    $('#addBotBtn').disabled = v.players.length >= R.MAX_PLAYERS;
+    $('#addBotBtn').disabled = v.players.length >= seats;
     const enough = v.players.length >= 2;
     $('#startBtn').disabled = !enough || v.phase !== 'lobby';
     $('#startBtn').textContent = enough ? 'Эхлүүлэх (' + v.players.length + ' тоглогч)' : 'Эхлүүлэх';
     if (v.isHost) {
-      $('#lobbyHint').textContent = enough ? (v.local ? '' : 'Дахиад найзаа урьж болно (' + R.MAX_PLAYERS + ' хүртэл).') :
+      $('#lobbyHint').textContent = enough ? (v.local ? '' : 'Дахиад найзаа урьж болно (' + seats + ' хүртэл). Тоглогчийн тоог +/− товчоор өөрчилнө.') :
         (v.local ? 'Бот нэмнэ үү.' : 'Найзууддаа кодоо эсвэл линкээ илгээгээрэй. Илгээсний дараа энэ хуудас руугаа буцаж ирээрэй: та энд байхад л найзууд нэгдэж чадна. Эсвэл бот нэмж болно.');
     } else {
-      $('#lobbyHint').textContent = v.spectator ? 'Суудал дүүрсэн тул та үзэгчээр орлоо. Суудал сулрахад автоматаар суулгана.' :
+      $('#lobbyHint').textContent = v.spectator ? ((ws.find(w => w.id === v.you) || {}).benched
+        ? 'Эзэн таныг үзэгчийн суудалд шилжүүллээ. Эзэн дахин тоглогч болгож болно.'
+        : 'Та үзэгчийн суудалд байна. Тоглогчийн суудал сулрахад автоматаар суулгана.') :
         v.phase === 'over' ? 'Өмнөх тоглолт дууслаа. Эзэн дахин эхлүүлэхэд та нэгдэнэ…' :
         'Эзэн тоглолтыг эхлүүлэхийг хүлээж байна…';
     }
@@ -991,8 +1006,19 @@
     $('#menuCopyBtn').addEventListener('click', copyLink);
     $('#addBotBtn').addEventListener('click', () => ui.session && ui.session.isHost && ui.session.addBot());
     $('#lobbyPlayers').addEventListener('click', e => {
+      const s = ui.session; if (!s || !s.isHost) return;
       const b = e.target.closest('.rm-player');
-      if (b && ui.session && ui.session.isHost) ui.session.removePlayer(b.dataset.pid);
+      if (b) s.removePlayer(b.dataset.pid);
+      const tw = e.target.closest('[data-towatch]');
+      if (tw) s.toWatcher(tw.dataset.towatch);
+    });
+    $('#watchList').addEventListener('click', e => {
+      const s = ui.session; const b = e.target.closest('[data-toplay]');
+      if (s && s.isHost && b) s.toPlayer(b.dataset.toplay);
+    });
+    $('#seatStep').addEventListener('click', e => {
+      const s = ui.session; const b = e.target.closest('[data-seats]');
+      if (s && s.isHost && b && ui.view) s.setSeats((ui.view.seats || R.MAX_PLAYERS) + +b.dataset.seats);
     });
     $('#handSizeSeg').addEventListener('click', e => {
       const b = e.target.closest('button');

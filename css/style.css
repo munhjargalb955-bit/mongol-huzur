@@ -412,3 +412,22 @@ body.is-local #roomCard, body.is-local #menuCopyBtn { display: none !important; 
 .opp.watchable { cursor: pointer; }
 #lobbyPlayers li.watch { opacity: .85; }
 #handSizeSeg button:disabled { opacity: .4; cursor: not-allowed; }
+
+/* Эзний удирдлагатай суудал, үзэгчийн суудал (2027-01-02) */
+.seat-step { display: inline-flex; gap: 6px; margin-left: 8px; vertical-align: middle; }
+.seat-step .icon-btn.tiny { margin-left: 0; font-size: 17px; }
+.seat-step .icon-btn:disabled { opacity: .35; }
+.lobby-players .seat-mv { margin-left: auto; min-height: 30px; padding: 4px 10px; font-size: 13px; }
+.lobby-players .seat-mv + .rm-player { margin-left: 0; }
+.lobby-players li.empty-seat { background: transparent; border: 1px dashed rgba(232,189,82,.3); color: var(--muted); font-size: 13.5px; }
+.watchers { margin-top: 14px; }
+.watchers h4 { margin: 0 0 8px; font-size: 14px; color: var(--muted); font-weight: 700; }
+.watchers .pill:empty { display: none; }
+/* Сөхсөн хөзөр газрын модонд дарагдахгүй, бүтнээрээ харагдана */
+.deck-stack { position: relative; left: auto; top: auto; margin-top: 0; flex: none; order: 0; }
+.trump-slot { order: 1; width: 56px; }
+.trump-slot .card { left: 9px; }
+.deck-zone .deck-count { order: 2; margin-left: 0; }
+.deck-zone.empty .deck-stack { display: none; }
+.trump-slot { width: 40px; height: 52px; }
+.trump-slot .card { --cw: 38px; left: 1px; top: 0; rotate: 0deg; box-shadow: 0 0 0 2px var(--gold), 0 3px 8px rgba(0,0,0,.4); }

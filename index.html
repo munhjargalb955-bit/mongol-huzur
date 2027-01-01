@@ -10,8 +10,8 @@
 <link rel="preload" href="fonts/rubik-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/rubik-cyrillic-ext-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/unbounded-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=10">
-<link rel="stylesheet" href="css/theme.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/theme.css?v=11">
 </head>
 <body>
 
@@ -146,7 +146,7 @@
       <button id="botBtn" class="btn ghost">🤖 Боттой тоглох</button>
       <button class="btn link open-rules">📖 Дүрэм</button>
     </div>
-    <p class="foot">2–7 тоглогч · 42 мод · улаан, хар хүнтэй</p>
+    <p class="foot">2–8 тоглогч · 42 мод · улаан, хар хүнтэй</p>
   </div>
 </section>
 
@@ -167,9 +167,13 @@
     </div>
 
     <div class="panel">
-      <h3>Тоглогчид <span id="playerCount" class="pill">1/5</span></h3>
+      <h3>Тоглогчид <span id="playerCount" class="pill">1/8</span><span id="seatStep" class="seat-step"></span></h3>
       <ul id="lobbyPlayers" class="lobby-players"></ul>
       <button id="addBotBtn" class="btn ghost small host-only">+ Бот нэмэх</button>
+      <div id="lobbyWatchers" class="watchers">
+        <h4>Үзэгчийн суудал <span id="watchCount" class="pill"></span></h4>
+        <ul id="watchList" class="lobby-players"></ul>
+      </div>
     </div>
 
     <div class="panel host-only">
@@ -239,7 +243,7 @@
     <div class="sheet-head"><h2>Дүрэм</h2><button class="icon-btn close-modal" aria-label="Хаах">✕</button></div>
     <div class="sheet-body rules">
       <h4>Мод</h4>
-      <p>52 модноос 4, 5, 6-г хасаж, улаан хүн, хар хүн гэсэн 2 мод нэмнэ. Нийт 42 мод. 2–7 хүн тоглоно. Тоглогч бүрт 5 эсвэл 7 мод тарааж (6–7 хүнтэй бол 5 мод), эхлэх хүнийг санамсаргүй сонгоно. Үлдсэн мод газарт байна.</p>
+      <p>52 модноос 4, 5, 6-г хасаж, улаан хүн, хар хүн гэсэн 2 мод нэмнэ. Нийт 42 мод. 2–8 хүн тоглоно, хэдэн хүн тоглохыг өрөөний эзэн шийднэ. Тоглогч бүрт 5 эсвэл 7 мод тарааж (6–8 хүнтэй бол 5 мод), эхлэх хүнийг санамсаргүй сонгоно. Үлдсэн мод газарт байна.</p>
       <h4>Хөзөр (козер)</h4>
       <p>Тараасны дараа газрын дээд модыг сөхнө. Түүний өнгө хөзөр болно. Улаан хүн гарвал ♥, хар хүн гарвал ♠ хөзөр. Сөхсөн мод газрын ёроолд байрлаж, хамгийн сүүлд сугалагдана.</p>
       <h4>Модны хүч</h4>
@@ -314,15 +318,15 @@
 <div id="toast" class="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js" integrity="sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu" crossorigin="anonymous"></script>
-<script src="js/rules.js?v=10"></script>
-<script src="js/bot.js?v=10"></script>
-<script src="js/cards.js?v=10"></script>
-<script src="js/sound.js?v=10"></script>
-<script src="js/config.js?v=10"></script>
-<script src="js/net.js?v=10"></script>
+<script src="js/rules.js?v=11"></script>
+<script src="js/bot.js?v=11"></script>
+<script src="js/cards.js?v=11"></script>
+<script src="js/sound.js?v=11"></script>
+<script src="js/config.js?v=11"></script>
+<script src="js/net.js?v=11"></script>
 <script src="vendor/anime.min.js?v=3.2.2"></script>
 <script src="vendor/confetti.browser.js?v=1.9.3"></script>
-<script src="js/effects.js?v=10"></script>
-<script src="js/app.js?v=10"></script>
+<script src="js/effects.js?v=11"></script>
+<script src="js/app.js?v=11"></script>
 </body>
 </html>
